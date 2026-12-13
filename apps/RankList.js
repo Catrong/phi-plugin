@@ -309,6 +309,7 @@ async function makeLargeLine(save, history, e) {
  * @property {number} [rks]
  * @property {number} [ChallengeMode]
  * @property {number} [ChallengeModeRank]
+ * @property {string} [updated] 存档更新日期，API 返回的用户可能没有该字段
  * @property {boolean} [me]
  * @property {number} index
  */
@@ -323,6 +324,8 @@ async function makeSmallLine(save) {
             playerId: "无效用户",
         }
     }
+    /* 存档更新时间：只有本地存档带 updatedAt，API 返回的用户列表没有 */
+    const updatedAt = save.saveInfo.summary.updatedAt
     return {
         backgroundurl: getInfo.getBackground(save?.gameuser?.background),
         avatar: getInfo.idgetavatar(save.saveInfo.summary.avatar || ''),
@@ -330,5 +333,6 @@ async function makeSmallLine(save) {
         rks: save.saveInfo.summary.rankingScore,
         ChallengeMode: Math.floor(save.saveInfo.summary.challengeModeRank / 100),
         ChallengeModeRank: save.saveInfo.summary.challengeModeRank % 100,
+        updated: updatedAt ? fCompute.formatDate(updatedAt, 'YYYY/MM/DD') : '',
     }
 }

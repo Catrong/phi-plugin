@@ -3,7 +3,7 @@
     default: false,
     '.Player_Id-right #Player_Id': [458.25, 83, 60, 20, null, { method: 'pvis', breakWords: true, useFontMetrics: !(themeInfo && themeInfo.fontUrl) }],
     '.Player_profile_box #profile': [564, 211.2, 60, 16, null, { method: 'pvis', breakWords: true, useFontMetrics: !(themeInfo && themeInfo.fontUrl) }],
-    '.rankUserName': [350, 140, 35, 14, null, { method: 'pvis', breakWords: true, useFontMetrics: !(themeInfo && themeInfo.fontUrl) }],
+    '.rankUserName': [340, 140, 34, 14, null, { method: 'pvis', breakWords: true, useFontMetrics: !(themeInfo && themeInfo.fontUrl) }],
     '.Player_box_value #data': [564, 90, 60, 18, null, { method: 'pvis', nowrap: true, useFontMetrics: !(themeInfo && themeInfo.fontUrl) }]
 })}}
 {{block 'css'}}
@@ -252,7 +252,7 @@
             </div>
         </div>
         {{else}}
-        <div class="rankUser{{user.me?' rankUserMe':''}}">
+        <div class="rankUser rankUserEmpty{{user.me?' rankUserMe':''}}">
             <div class="ranking">
                 <p>#{{user.index}}</p>
             </div>
