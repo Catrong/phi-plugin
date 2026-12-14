@@ -163,7 +163,7 @@ td.level-HD .cell-main {
 }
 
 td.level-IN .cell-main {
-    color: var(--IN);
+    color: color-mix(in srgb, var(--IN) 50%, #fff 50%);
 }
 
 td.level-AT .cell-main {
