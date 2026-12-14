@@ -36,7 +36,7 @@
                 <div class="down">
                     <div class="acc">
                         <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-                        <div class="suggest">> {{line.suggest || '---'}}</div>
+                        <div class="suggest">{{if line.suggest && line.suggest.indexOf('%') !== -1}}&ge; {{/if}}{{line.suggest || '---'}}</div>
                     </div>
                     <div class="score_rating">
                         <div class="score">{{line.score}}</div>

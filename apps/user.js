@@ -573,24 +573,19 @@ export class phiuser extends phiPluginBase {
                 let difficulty = info.chart[levelName].difficulty
                 if (!(dif_range[0] <= difficulty && difficulty <= dif_range[1] && isask[lv]))
                     continue;
-                if (!record[lv]) {
-                    if (!scoreAsk.NEW || acc_range[0] != 0)
-                        continue;
-                    else
-                        // @ts-ignore
-                        record[lv] = {}
-                } else {
+                /**未游玩曲目只补空行，不写回存档 */
+                const stored = record[lv] ?? (scoreAsk.NEW && acc_range[0] == 0 ? {} : null)
+                if (!stored) continue
+                if ('Rating' in stored) {
                     // @ts-ignore
-                    if (record[lv] && !scoreAsk[record[lv].Rating.toUpperCase()])
-                        continue;
-                    if (!(acc_range[0] <= record[lv].acc && record[lv].acc <= acc_range[1]))
-                        continue;
+                    if (!scoreAsk[stored.Rating.toUpperCase()]) continue
+                    // @ts-ignore
+                    if (!(acc_range[0] <= stored.acc && stored.acc <= acc_range[1])) continue
                 }
-                // @ts-ignore
-                record[lv].suggest = save.getSuggest(id, lv, 4, difficulty);
                 data.push({
-                    ...record[lv],
+                    ...stored,
                     ...info,
+                    suggest: save.getSuggest(id, lv, 4, difficulty),
                     illustration: getInfo.getill(id, 'low', Level[lv]),
                     difficulty: difficulty,
                     rank: Level[lv]

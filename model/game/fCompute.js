@@ -2,6 +2,7 @@ import Config from '../../components/Config.js'
 import logger from '../../components/Logger.js'
 import { MAX_DIFFICULTY } from './constNum.js'
 import platform from '../../components/platform/index.js'
+import { requiredAcc, rks as coreRks } from './phi-core/index.js'
 
 
 export default class fCompute {
@@ -12,16 +13,7 @@ export default class fCompute {
      * @returns 
      */
     static rks(acc, difficulty) {
-        if (acc == 100) {
-            /**满分原曲定数即为有效rks */
-            return Number(difficulty)
-        } else if (acc < 70) {
-            /**无效acc */
-            return 0
-        } else {
-            /**非满分计算公式 [(((acc - 55) / 45) ^ 2) * 原曲定数] */
-            return difficulty * (((acc - 55) / 45) * ((acc - 55) / 45))
-        }
+        return coreRks(acc, difficulty)
     }
 
     /**
@@ -46,21 +38,12 @@ export default class fCompute {
      * @returns 所需acc
      */
     static suggest(rks, difficulty, count = undefined) {
-        let ans = 45 * Math.sqrt(rks / difficulty) + 55
-
-        if (ans >= 100)
-            if (count != undefined) {
-                return "无法推分"
-            } else {
-                return -1;
-            }
-        else {
-            if (count != undefined) {
-                return `${ans.toFixed(count)}%`
-            } else {
-                return ans
-            }
+        /**向上取整到指定小数位，避免给出达不到目标的 ACC */
+        const acc = requiredAcc(Number(rks), Number(difficulty), count)
+        if (acc === null) {
+            return count != undefined ? "无法推分" : -1
         }
+        return count != undefined ? `${acc.toFixed(count)}%` : acc
     }
 
     /**

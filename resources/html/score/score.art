@@ -165,7 +165,7 @@
                     </div>
                     <div class="suggest suggest-kind-{{rank.suggestType}}">
                         <div class="suggest-tip"></div>
-                        <p>{{rank.suggest}}</p>
+                        <p>{{if rank.suggestType !== undefined}}&ge; {{/if}}{{rank.suggest}}</p>
                     </div>
                 </div>
                 {{/if}}

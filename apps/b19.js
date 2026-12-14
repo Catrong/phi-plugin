@@ -924,7 +924,7 @@ export class phib19 extends phiPluginBase {
 
 
         /**
-         * @type {({ suggest: number, avg: number } & { illustration: string, difficulty: number, rank: levelKind } & SongsInfo)[][]}
+         * @type {({ suggest: number, suggestText: string, avg: number } & { illustration: string, difficulty: number, rank: levelKind } & SongsInfo)[][]}
          */
         let data = [[], [], [], [], [], []]
 
@@ -937,7 +937,7 @@ export class phib19 extends phiPluginBase {
                 continue
             }
             /**
-             * @type {(((LevelRecordInfo | {}) & { suggest?: number }) | null)[]}
+             * @type {((LevelRecordInfo | {}) | null)[]}
              */
             let record = Record[id]
             for (let lv of [0, 1, 2, 3]) {
@@ -945,24 +945,20 @@ export class phib19 extends phiPluginBase {
                 let difficulty = songInfo.chart[Level[lv]]?.difficulty
                 if (!difficulty) continue
                 if (range[0] <= difficulty && difficulty <= range[1] && isask[lv]) {
-                    if ((!record[lv] && !scoreAsk.NEW)) continue
-                    if (!record[lv]) {
-                        record[lv] = { suggest: -1 };
-                    } else {
-                        if ('id' in record[lv] && !scoreAsk[record[lv].Rating == 'phi' ? 'PHI' : record[lv].Rating]) continue
-                    }
-                    const x = record[lv]
-                    x.suggest = save.getSuggest(id, lv, undefined, difficulty)
-                    if (x.suggest == -1) {
-                        continue
-                    }
-                    data[suggestType(x.suggest)].push({
+                    /**未游玩曲目只补空行，不写回存档 */
+                    const stored = /** @type {LevelRecordInfo | undefined} */ (record[lv]) ?? undefined
+                    if (!stored && !scoreAsk.NEW) continue
+                    if (stored && 'id' in stored && !scoreAsk[stored.Rating == 'phi' ? 'PHI' : stored.Rating]) continue
+                    const suggest = save.getSuggest(id, lv, undefined, difficulty)
+                    if (suggest == -1) continue
+                    data[suggestType(suggest)].push({
                         ...songInfo,
                         difficulty: difficulty,
-                        ...x,
+                        ...(stored ?? {}),
                         rank: Level[lv],
                         illustration: getInfo.getill(id, 'low', Level[lv]) ?? '',
-                        suggest: x.suggest,
+                        suggest: suggest,
+                        suggestText: save.getSuggest(id, lv, 4, difficulty),
                         avg: allTaskList[id]?.[Level[lv]] || 0,
                     })
                 }
@@ -1339,12 +1335,11 @@ async function getScore(songId, e, args = {}) {
                 rks: record.rks.toFixed(4),
                 suggest: '',
             }
-            const suggest = save.getSuggest(songId, i, undefined, chartInfo.difficulty);
-            if (suggest != -1) {
-                data.scoreData[Level[i]].suggest = suggest.toFixed(4) + '%'
-                data.scoreData[Level[i]].suggestType = suggestType(suggest)
-            } else {
-                data.scoreData[Level[i]].suggest = "无法推分"
+            /**展示值取核心精度（向上取整到 4 位），避免 toFixed 向下取整给出达不到的 ACC */
+            const suggestText = save.getSuggest(songId, i, 4, chartInfo.difficulty)
+            data.scoreData[Level[i]].suggest = suggestText
+            if (suggestText !== '无法推分') {
+                data.scoreData[Level[i]].suggestType = suggestType(Number.parseFloat(suggestText))
             }
             maxRank = Level[i]
         } else {

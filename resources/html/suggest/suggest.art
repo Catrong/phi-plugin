@@ -65,7 +65,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-5">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-5">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>
@@ -99,7 +99,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-4">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-4">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>
@@ -133,7 +133,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-3">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-3">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>
@@ -167,7 +167,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-2">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-2">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>
@@ -201,7 +201,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-1">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-1">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>
@@ -235,7 +235,7 @@
           <div class="down">
             <div class="acc">
               <div class="box-content">{{line.acc ? line.acc.toFixed(4) : '---'}}%</div>
-              <div class="suggest suggest-kind-0">&gt; {{line.suggest.toFixed(4) || '---'}}</div>
+              <div class="suggest suggest-kind-0">&ge; {{line.suggestText || '---'}}</div>
             </div>
             <div class="score_rating">
               <div class="score">{{line.score}}</div>

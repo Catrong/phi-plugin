@@ -11,6 +11,7 @@ import getRksRank from '../game/getRksRank.js'
 import makeRequest from '../api/makeRequest.js'
 import { localAvgSnapshot, lookupAvgRange } from '../api/avgSnapshot.js'
 import LevelRecordInfo from '../game/LevelRecordInfo.js'
+import { buildPool, minUpRks as coreMinUpRks, suggest as coreSuggest } from '../game/phi-core/index.js'
 
 
 export default class Save {
@@ -160,29 +161,49 @@ export default class Save {
 
     /**
      * 获取存档
-     * @returns 按照 rks 排序的数组
+     * @returns 按标准 B30 全序（rks 降序 → id 码点 → level）排序的成绩副本
      */
     getRecord() {
         if (this.sortedRecord) {
             return this.sortedRecord
         }
-        /**
-         * @type {LevelRecordInfo[]}
-         */
-        let sortedRecord = []
-        const ids = fCompute.objectKeys(this.gameRecord)
-        for (let id of ids) {
-            this.gameRecord[id].forEach((recording, level) => {
-                if (level == 4) return; // LEGACY
-                let tem = this.gameRecord[id][level]
-                if (!tem?.score) return;
-                sortedRecord.push(tem)
-            })
-        }
-
-        sortedRecord.sort((a, b) => { return b.rks - a.rks })
+        const sortedRecord = this.getPool().ranked.map(record => ({ ...record }))
         this.sortedRecord = sortedRecord
         return sortedRecord
+    }
+
+    /**
+     * 标准 B30 池（懒加载缓存）。
+     *
+     * 只喂 score > 0 且难度下标 0-3 的成绩；同分排序、去重、P3/B27 与总 rks 全部由
+     * `model/game/phi-core/index.js` 决定，与 Web/API 端共享同一份口径。
+     * 存档内容被外部修改后调用 `invalidateCache()` 重建。
+     * @returns {import('../game/phi-core/index.js').Pool<LevelRecordInfo & { level: number }>}
+     */
+    getPool() {
+        if (this.pool) {
+            return this.pool
+        }
+        /** @type {(LevelRecordInfo & { level: number })[]} */
+        const records = []
+        for (const id of fCompute.objectKeys(this.gameRecord)) {
+            const levels = this.gameRecord[id]
+            if (!levels) continue
+            for (let level = 0; level < 4; ++level) {
+                const record = levels[level]
+                if (!record?.score) continue
+                records.push({ ...record, level })
+            }
+        }
+        this.pool = buildPool(records)
+        return this.pool
+    }
+
+    /** 存档内容变化后失效所有派生缓存（B30 池、排序列表、推分基准）。 */
+    invalidateCache() {
+        this.pool = undefined
+        this.sortedRecord = undefined
+        this.B19List = undefined
     }
 
     /**
@@ -192,23 +213,7 @@ export default class Save {
      * @returns 按照rks排序的数组
      */
     findAccRecord(acc, same = false) {
-        /**
-         * @type {LevelRecordInfo[]}
-         */
-        let record = []
-        const ids = fCompute.objectKeys(this.gameRecord)
-        for (const id of ids) {
-            if (!this.gameRecord[id]) continue;
-            for (let level of [0, 1, 2, 3]) {
-                /**LEGACY */
-                let tem = this.gameRecord[id]?.[level]
-                if (!tem) continue
-                if (tem.acc >= acc) {
-                    record.push(tem)
-                }
-            }
-        }
-        record.sort((a, b) => { return b.rks - a.rks })
+        const record = this.getRecord().filter(item => item.acc >= acc)
         if (same) {
             for (let i = 0; i < record.length - 1; i++) {
                 if (record[i].rks != record[i + 1]?.rks) {
@@ -221,9 +226,16 @@ export default class Save {
 
     /**计算rks+0.01的最低所需要提升的rks */
     minUpRks() {
-        /**考虑屁股肉四舍五入原则 */
-        let minuprks = Math.floor(this.saveInfo.summary.rankingScore * 100) / 100 + 0.005 - this.saveInfo.summary.rankingScore
-        return minuprks < 0 ? minuprks + 0.01 : minuprks
+        return coreMinUpRks(this.getComputedRks())
+    }
+
+    /**
+     * 重算的 B30 rks（(P3 + B27) / 30），与存档自带的 rankingScore 区分。
+     * 列表与推分统一以此为准，存档值仅用于展示。
+     * @returns {number}
+     */
+    getComputedRks() {
+        return this.getPool().total
     }
 
     /**简单检查存档是否存在问题 */
@@ -274,27 +286,8 @@ export default class Save {
      */
     async getB19(e, num, option = { avgType: "all", color: "blue", avgValue: false, allPhi: false }) {
 
-        /**计算得到的rks，仅作为测试使用 */
-        let sum_rks = 0
-        /**满分且 rks 最高的成绩数组 */
-        let philist = this.findAccRecord(100);
-
-        for (let i = 0, j = 0; i < philist.length; ++i) {
-            if (philist[i].rks < philist[j].rks) {
-                if (i <= 3) {
-                    j = i;
-                    continue;
-                }
-                if (j < 3) {
-                    let tem = philist.slice(j, i - 1);
-                    philist.splice(j);
-                    tem = fCompute.randArray(tem);
-                    philist.push(...tem);
-                }
-                philist.splice(i);
-                break;
-            }
-        }
+        /**标准 B30 池：排序、去重、P3/B27 与总分口径统一由 phi-core 决定 */
+        const pool = this.getPool()
 
         /**
          * @typedef {object} otherLevelRecordInfo
@@ -309,45 +302,27 @@ export default class Save {
          * @property {string} cpToOld.rks 与旧版本rks差值（保留两位小数）
          */
 
+        /**满分成绩：allPhi 时给出全部满分，否则固定 3 个 P 槽位 */
+        const phiSource = option.allPhi ? pool.ranked.filter(record => record.acc === 100) : pool.phi
+        const phiNum = Math.max(option.allPhi ? phiSource.length : 3, 3)
+
         /**
          * @type {((LevelRecordInfo & Partial<otherLevelRecordInfo>) | undefined)[]}
          */
         let phi = [];
-
-
-        // console.info(phi)
-        /**处理数据 */
-        const phiNum = Math.max((option.allPhi ? philist.length : 3), 3)
         for (let i = 0; i < phiNum; ++i) {
-            if (!philist[i]) {
-                phi[i] = undefined;
-                continue;
-            }
-            const x = philist[i];
-            if (x?.rks) {
-                const tem = { ...x };
-                phi[i] = tem;
-                const y = phi[i];
-                if (!y) continue;
-                sum_rks += Number(y.rks) //计算rks
-                y.illustration = getInfo.getill(y.id, 'low', y.rank)
-                y.suggest = "无法推分"
-            }
+            const record = phiSource[i]
+            phi[i] = record
+                ? { ...record, illustration: getInfo.getill(record.id, 'low', record.rank), suggest: "无法推分" }
+                : undefined
         }
 
         /**
          * 所有成绩
-         * @type {(LevelRecordInfo & Partial<otherLevelRecordInfo>)[]}
+         * @type {(LevelRecordInfo & { level: number } & Partial<otherLevelRecordInfo>)[]}
          */
         // 卡片曲绘与展示字段只写入本次结果，保留存档中单曲用途的原图。
         let rkslist = this.getRecord().map(record => ({ ...record }))
-        /**真实 rks */
-        let userrks = this.saveInfo.summary.rankingScore
-        /**考虑屁股肉四舍五入原则的最小上升rks */
-        let minuprks = Math.floor(userrks * 100) / 100 + 0.005 - userrks
-        if (minuprks < 0) {
-            minuprks += 0.01
-        }
 
         /** @type {{songId: idString, rank: levelKind, acc: number}[]} */
         const b19Dual = []
@@ -355,45 +330,25 @@ export default class Save {
         /**bestN 列表 */
         let b19_list = []
         for (let i = 0; i < num && i < rkslist.length; ++i) {
-            /**计算rks */
-            if (i < 27) sum_rks += Number(rkslist[i].rks)
+            const x = rkslist[i]
             /**是 Best 几 */
-            rkslist[i].num = i + 1
-            /**推分建议 */
-            if (rkslist[i].acc < 100) {
-                let suggest = fCompute.suggest(Number((i < 26) ? rkslist[i].rks : rkslist[26].rks) + minuprks * 30, rkslist[i].difficulty)
-                if (suggest == -1 && (!phi?.[0] || (rkslist[i].rks > (phi[phi.length - 1]?.rks || 0)))) {
-                    suggest = 100;
-                }
-                if (suggest != -1) {
-                    rkslist[i].suggest = suggest.toFixed(2) + '%'
-                    if (suggest < 98.5) {
-                        rkslist[i].suggestType = 0
-                    } else if (suggest < 99) {
-                        rkslist[i].suggestType = 1
-                    } else if (suggest < 99.5) {
-                        rkslist[i].suggestType = 2
-                    } else if (suggest < 99.7) {
-                        rkslist[i].suggestType = 3
-                    } else if (suggest < 99.85) {
-                        rkslist[i].suggestType = 4
-                    } else {
-                        rkslist[i].suggestType = 5
-                    }
-                } else {
-                    rkslist[i].suggest = "无法推分"
-                }
+            x.num = i + 1
+            /**推分建议：B27 与 P3 两池合计达标时同样给出目标 ACC */
+            const suggestion = coreSuggest(pool, x, 2)
+            if (suggestion) {
+                x.suggest = suggestion.targetAcc.toFixed(2) + '%'
+                x.suggestType = suggestLevel(suggestion.targetAcc)
             } else {
-                rkslist[i].suggest = "无法推分"
+                x.suggest = "无法推分"
             }
             /**曲绘 */
-            rkslist[i].illustration = getInfo.getill(rkslist[i].id, 'low', rkslist[i].rank)
+            x.illustration = getInfo.getill(x.id, 'low', x.rank)
             /**b19列表 */
-            b19_list.push(rkslist[i])
-            b19Dual.push({ songId: rkslist[i].id, rank: /**@type {levelKind} */(rkslist[i].rank), acc: rkslist[i].acc })
+            b19_list.push(x)
+            b19Dual.push({ songId: /**@type {idString} */(x.id), rank: /**@type {levelKind} */(x.rank), acc: x.acc })
         }
 
-        let com_rks = sum_rks / 30
+        const com_rks = pool.total
 
         if (option.avgType !== 'none' && await canUseApi(e, 'scoreStatistics')) {
             try {
@@ -538,7 +493,6 @@ export default class Save {
 
         this.B19List = { phi, b19_list }
 
-        this.b19_rks = b19_list[Math.min(b19_list.length - 1, 26)]?.rks || 0
         return { phi, b19_list, com_rks }
     }
 
@@ -550,18 +504,9 @@ export default class Save {
      */
     async getBestWithLimit(num, limit, withPhi = true) {
         let getInfo = (await import('../game/getInfo.js')).default
-        /**计算得到的rks，仅作为测试使用 */
-        let sum_rks = 0
-        /**满分且 rks 最高的成绩数组 */
-        let philist = this.findAccRecord(100)
 
-        /**处理条件 */
-        for (let i = 0; i < philist.length; ++i) {
-            if (!checkLimit(philist[i], limit)) {
-                philist.splice(i, 1)
-                i--
-            }
-        }
+        /**条件筛选后按标准 B30 全序构池；自定义条件仍以原始成绩判定 */
+        const pool = buildPool(this.getRecord().filter(record => checkLimit(record, limit)))
 
         /**
          * @type {(LevelRecordInfo & {suggestType?: number, suggest?: string} | undefined)[] | undefined}
@@ -570,73 +515,40 @@ export default class Save {
 
         /**p3 */
         if (withPhi) {
-            phi = philist.splice(0, Math.min(philist.length, 3))
-
-            for (let i = 0; i < 3; ++i) {
-                if (!phi[i]) {
-                    phi[i] = undefined;
-                    continue
-                }
-                const x = phi[i];
-                if (x?.rks) {
-                    const tem = { ...x }
-                    phi[i] = tem
-                    const y = phi[i];
-                    if (!y) continue;
-                    sum_rks += Number(y.rks) //计算rks
-                    y.illustration = getInfo.getill(y.id, 'low', y.rank)
-                    y.suggest = "无法推分"
-                }
-            }
+            /**固定 3 个 P 槽位，不足的槽位交给模板显示占位卡 */
+            phi = [0, 1, 2].map(index => {
+                const record = pool.phi[index]
+                return record
+                    ? { ...record, illustration: getInfo.getill(record.id, 'low', record.rank), suggest: "无法推分" }
+                    : undefined
+            })
         }
+
+        /**条件列表不展示 rks 为 0 的成绩，与条件 B30 的历史口径一致 */
+        const rkslist = pool.ranked.filter(record => record.rks > 0)
 
         /**
-         * 所有成绩
+         * 所有成绩（bestN 列表）
          * @type {(LevelRecordInfo & {suggestType?: number, suggest?: string, num?: number|string})[]}
          */
-        // 条件 Best 列表同样使用卡片副本，不改变存档中的曲绘与排序缓存。
-        let rkslist = this.getRecord().map(record => ({ ...record }))
-        /**真实 rks */
-        let userrks = this.saveInfo.summary.rankingScore
-        /**考虑屁股肉四舍五入原则的最小上升rks */
-        let minuprks = Math.floor(userrks * 100) / 100 + 0.005 - userrks
-        if (minuprks < 0) {
-            minuprks += 0.01
-        }
-
-        /**处理条件 */
-        for (let i = 0; i < rkslist.length; ++i) {
-            if (!checkLimit(rkslist[i], limit)) {
-                rkslist.splice(i, 1)
-                i--
-            }
-        }
-
-        /**bestN 列表 */
         let b19_list = []
         for (let i = 0; i < num && i < rkslist.length; ++i) {
-            const x = rkslist[i];
-            if (!x?.rks) continue;
-            /**计算rks */
-            if (i < (withPhi ? 27 : 30)) sum_rks += Number(x.rks)
-            /**是 Best 几 */
-            x.num = i + 1
-            /**推分建议 */
-            if (x.acc < 100) {
-                x.suggest = fCompute.suggest(Number((i < 26) ? x.rks : rkslist[26].rks) + minuprks * 30, x.difficulty, 2)
-                if (x.suggest.includes('无') && (!phi?.[0] || (x.rks > (phi[phi.length - 1]?.rks || 0))) && x.rks < 100) {
-                    x.suggest = "100.00%"
-                }
-            } else {
-                x.suggest = "无法推分"
-            }
-            /**曲绘 */
-            x.illustration = getInfo.getill(x.id, 'low', x.rank)
-            /**b19列表 */
-            b19_list.push(x)
+            const record = rkslist[i]
+            /**推分建议：B27 与 P3 两池合计达标时同样给出目标 ACC */
+            const suggestion = coreSuggest(pool, record, 2)
+            /**卡片副本，不改变存档中的曲绘与排序缓存 */
+            b19_list.push({
+                ...record,
+                num: i + 1,
+                suggest: suggestion ? suggestion.targetAcc.toFixed(2) + '%' : "无法推分",
+                illustration: getInfo.getill(record.id, 'low', record.rank),
+            })
         }
 
-        let com_rks = sum_rks / 30
+        /**无 P3 的条件列表只按前 30 条求和，与历史展示口径一致 */
+        const com_rks = withPhi
+            ? pool.total
+            : rkslist.slice(0, 30).reduce((sum, record) => sum + record.rks, 0) / 30
         return { phi, b19_list, com_rks }
 
     }
@@ -666,32 +578,12 @@ export default class Save {
      * @returns 
      */
     getSuggest(id, lv, count, difficulty) {
-        if (this.b19_rks === undefined || this.b0_rks === undefined) {
-            let record = this.getRecord()
-            this.b19_rks = record.length > 26 ? record[26].rks : 0
-            this.b0_rks = this.findAccRecord(100, true)[0]?.rks
+        /**推分基准统一取重算后的 pool.total，两池（B27 与 P3）合计达标同样给出建议 */
+        const suggestion = coreSuggest(this.getPool(), { id, level: lv, difficulty: Number(difficulty) }, count)
+        if (!suggestion) {
+            return count == undefined ? -1 : "无法推分"
         }
-        // console.info(this.b19_rks, this.gameRecord[id][lv]?.rks ? this.gameRecord[id][lv].rks : 0, this.gameRecord[id])
-        let suggest = 0
-        if (!this.gameRecord[id] || !this.gameRecord[id][lv] || !this.gameRecord[id][lv].rks) {
-            suggest = fCompute.suggest(Math.max(this.b19_rks, 0) + this.minUpRks() * 30, difficulty)
-        } else {
-            suggest = fCompute.suggest(Math.max(this.b19_rks, this.gameRecord[id][lv].rks) + this.minUpRks() * 30, difficulty)
-        }
-
-        if (suggest == -1 && difficulty > this.b0_rks + this.minUpRks() * 30) {
-            suggest = 100
-        }
-
-        if (count == undefined) {
-            return suggest
-        } else {
-            if (suggest != -1) {
-                return suggest.toFixed(count) + '%'
-            } else {
-                return "无法推分"
-            }
-        }
+        return count == undefined ? suggestion.targetAcc : suggestion.targetAcc.toFixed(count) + '%'
     }
 
     /**
@@ -902,6 +794,20 @@ function checkLimit(record, limit) {
         }
     }
     return true
+}
+
+/**
+ * 推分建议分档：0-5 依次对应红橙黄绿青蓝
+ * @param {number} acc 目标 ACC
+ * @returns {number}
+ */
+function suggestLevel(acc) {
+    if (acc < 98.5) return 0
+    if (acc < 99) return 1
+    if (acc < 99.5) return 2
+    if (acc < 99.7) return 3
+    if (acc < 99.85) return 4
+    return 5
 }
 
 /**
