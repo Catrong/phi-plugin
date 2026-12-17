@@ -118,7 +118,7 @@ body {
     box-sizing: border-box;
     border: solid 2px skyblue;
     align-items: center;
-    margin-top: 6%;
+    margin: 2% 0% 2% 0%;
 }
 
 .rankUserMe {
