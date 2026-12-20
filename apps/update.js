@@ -1,7 +1,9 @@
 import { createRequire } from "module";
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { fetchUpstream, fileChanges, updatePlan } from '../model/filesystem/updateDiff.js'
 import lodash from "lodash";
 import Config from "../components/Config.js";
-import common from "../components/common.js";
 import getInfo from "../model/game/getInfo.js";
 import { originalIllPath, pluginRoot } from "../model/filesystem/path.js";
 import fs from 'node:fs';
@@ -12,6 +14,7 @@ import { sendMessage } from "../model/render/message.js";
 import { updateMessages, updateWords } from "../model/render/messages.js";
 
 const require = createRequire(import.meta.url);
+const execGit = promisify(execFile)
 const { exec, execSync } = require("child_process");
 
 // 是否在更新中
@@ -62,40 +65,24 @@ export class phiupdate extends phiPluginBase {
             return;
         }
 
-        /** 检查git安装 */
-        if (!(await this.checkGit())) return;
-
         const isForce = this.e.msg.includes("强制") || this.e.msg.includes("qz");
-
-        /** 执行更新 */
-        var ifrestart
-
+        uping = true
         try {
-            ifrestart = await this.runUpdate(isForce);
+            if (!(await this.checkGit())) return
+            const plan = await this.runUpdate(isForce)
+            if (!plan) return
+            if (plan.reload) await getInfo.reloadAllInfo()
+            if (plan.total) {
+                const log = await this.getLog(pluginRoot, `${this.oldCommitId}..HEAD`)
+                if (log.length) await sendMessage(this.e, updateMessages.log.text(log))
+            }
+            if (Config.getUserCfg('config', 'autoPullPhiIll')) await this.updateArtwork(true)
+            if (plan.restart) setTimeout(() => this.restart(), 2000)
         } catch (err) {
-            sendMessage(this.e, updateMessages.update.failed(err))
-            console.error(err)
-        }
-
-        if (Config.getUserCfg('config', 'autoPullPhiIll')) {
-            try {
-                await this.ill_update()
-            } catch (err) {
-                sendMessage(this.e, updateMessages.update.illFailed(err))
-                console.error(err)
-            }
-        }
-
-
-        /** 是否需要重启 */
-        if (this.isUp) {
-            if (ifrestart) {
-                await sendMessage(this.e, updateMessages.update.restarting)
-                setTimeout(() => this.restart(), 2000)
-            } else {
-                getInfo.init()
-                await sendMessage(this.e, updateMessages.update.updatedNoRestart)
-            }
+            await sendMessage(this.e, updateMessages.update.failed(err))
+            logger.error(err)
+        } finally {
+            uping = false
         }
     }
 
@@ -103,108 +90,42 @@ export class phiupdate extends phiPluginBase {
         platform.restartBot(this.e)
     }
 
-    /**
-     * 更新
-     * @param {boolean} isForce 是否为强制更新
-     * @returns
-     */
-    async runUpdate(isForce) {
-        const repoPath = shellPath(pluginRoot);
-        let command = `git -C ${repoPath} pull --no-rebase`;
-        if (isForce) {
-            command = [
-                `git -C ${repoPath} fetch --all --prune`,
-                `git -C ${repoPath} reset --hard origin/main`,
-                // 即使 .gitignore 被用户修改，也不能让强制更新删除已安装主题。
-                `git -C ${repoPath} clean -fd -e resources/themes/`
-            ].join(" && ");
-            sendMessage(this.e, updateMessages.update.forceStarting);
-        } else {
-            sendMessage(this.e, updateMessages.update.starting);
-        }
-        /** 获取上次提交的commitId，用于获取日志时判断新增的更新日志 */
-        this.oldCommitId = await this.getcommitId("phi-plugin");
-        uping = true;
-        let ret = await this.execSync(command);
-        uping = false;
-
-        if (ret.error) {
-            logger.mark(`${this.e.logFnc} 更新失败：phi-plugin`);
-            this.gitErr(ret.error, ret.stdout);
-            return false;
-        }
-
-        /** 获取插件提交的最新时间 */
-        let time = await this.getTime("phi-plugin");
-
-        var ifrestart = false
-
-        if (/(Already up[ -]to[ -]date|已经是最新的)/.test(ret.stdout)) {
-            await sendMessage(this.e, updateMessages.update.upToDate(time));
-        } else {
-            await sendMessage(this.e, updateMessages.update.current(time));
-            this.isUp = true;
-            /** 获取phi-plugin的更新日志 */
-            ifrestart = await this.getLog("phi-plugin");
-        }
-
-        logger.mark(`${this.e.logFnc} 最后更新时间：${time}`);
-
-        return ifrestart;
+    /** @param {string} command */
+    async runGit(command) {
+        const result = await this.execSync(command)
+        if (!result.error) return true
+        await this.gitErr(result.error, result.stdout)
+        return false
     }
 
-    /**
-     * 获取phi-plugin的更新日志
-     * @param {string} plugin 插件名称
-     * @returns
-     */
-    async getLog(plugin = "") {
-        let cm = `cd ${shellPath(pluginRoot)} && git log  -20 --oneline --pretty=format:"%h||[%cd]  %s" --date=format:"%m-%d %H:%M"`;
+    fetchUpstream = fetchUpstream
 
-        let logAll;
-        try {
-            logAll = await execSync(cm, { encoding: "utf-8" });
-        } catch (error) {
-            // @ts-ignore
-            logger.error(error.toString());
-            // @ts-ignore
-            this.reply(error.toString());
+    /** @param {boolean} isForce */
+    async runUpdate(isForce) {
+        const repoPath = shellPath(pluginRoot)
+        const git = `git -C ${repoPath}`
+        const words = updateMessages.update
+        this.oldCommitId = await this.getcommitId()
+        if (isForce && !await this.runGit(`${git} fetch --all --prune`)) return
+        const target = isForce ? 'origin/main' : await this.fetchUpstream(pluginRoot)
+        let changes = await this.fileChanges(pluginRoot, isForce ? target : `HEAD...${target}`, isForce)
+        if (isForce) {
+            const command = `${git} reset --hard origin/main && ${git} clean -fd -e resources/themes/`
+            if (!await this.runGit(command)) return
+        } else if (changes.length) {
+            if (!await this.runGit(`${git} merge --no-edit ${target}`)) return
+            changes = await this.fileChanges(pluginRoot, `${this.oldCommitId}..HEAD`)
         }
+        if (!changes.length) await sendMessage(this.e, words.upToDate(await this.getTime()))
+        return updatePlan(changes)
+    }
 
-        if (!logAll) return false;
+    fileChanges = fileChanges
 
-        logAll = logAll.split("\n");
-
-        /**检测是否需要重启 */
-        var ifrestart = false
-
-        let log = [];
-        for (let str of logAll) {
-            // @ts-ignore
-            str = str.split("||");
-            if (str[0] == this.oldCommitId) break;
-            if (str[1].includes("Merge branch")) continue;
-            log.push(str[1]);
-            if (!(str[1].includes('√') || str[1].includes('✓'))) {
-                ifrestart = true
-            }
-        }
-
-        log.reverse()
-
-        let line = log.length;
-
-        if (line <= 0) return false;
-        log.unshift(updateWords.log.header(line));
-
-        if (!Config.getUserCfg('config', 'isGuild')) {
-            log.push(updateWords.log.moreInfo);
-            await sendMessage(this.e, updateMessages.log.forward(await common.makeForwardMsg(this.e, log, updateWords.log.header(line))))
-        } else {
-            await sendMessage(this.e, updateMessages.log.text(log))
-        }
-
-        return ifrestart;
+    /** @param {string} cwd @param {string} range */
+    async getLog(cwd, range) {
+        const { stdout } = await execGit('git', ['log', '--reverse', '--format=%s', range, '--'], { cwd })
+        return stdout.trimEnd().split('\n').filter(Boolean)
     }
 
     /**
@@ -258,120 +179,54 @@ export class phiupdate extends phiPluginBase {
             return;
         }
 
-        /** 检查git安装 */
-        if (!(await this.checkGit())) return;
-
-        const isForce = 1
-
-
-        if (!fs.existsSync(`${originalIllPath}/.git`)) {
-            /**执行安装 */
-            await this.ill_clone()
-        } else {
-            /** 执行更新 */
-            await this.ill_runUpdate();
+        uping = true
+        try {
+            if (await this.checkGit()) await this.updateArtwork()
+        } finally {
+            uping = false
         }
+    }
 
-
-        /** 是否成功 */
-        if (this.isUp) {
-            await sendMessage(this.e, updateMessages.ill_update.finished)
+    async updateArtwork(automatic = false) {
+        try {
+            if (fs.existsSync(`${originalIllPath}/.git`)) {
+                await this.ill_runUpdate(automatic)
+            } else {
+                await this.ill_clone()
+            }
+        } catch (err) {
+            logger.error(err)
+            await sendMessage(this.e, updateMessages.update.illFailed(err))
         }
     }
 
     async ill_clone() {
-        let command = `git clone ${this.getDownIllUrl()} ${shellPath(originalIllPath)} --depth=1`;
-
-        sendMessage(this.e, updateMessages.ill.startingClone)
-
-        uping = true;
-        let ret = await this.execSync(command);
-        uping = false;
-        if (ret.error) {
-            logger.mark(`${this.e.logFnc} 曲绘文件更新失败QAQ!`);
-            this.gitErr(ret.error, ret.stdout);
-            return false;
-        }
-
-        /** 获取插件提交的最新时间 */
-        let time = await this.ill_getTime();
-
-        if (/(Already up[ -]to[ -]date|已经是最新的)/.test(ret.stdout)) {
-            await sendMessage(this.e, updateMessages.ill.upToDate(time))
-        } else {
-            await sendMessage(this.e, updateMessages.ill.current(time));
-            this.isUp = true;
-            /** 获取phi-plugin-ill的更新日志 */
-            let log = await this.ill_getLog();
-            await sendMessage(this.e, updateMessages.ill.log(log))
-        }
-
-        logger.mark(`${this.e.logFnc} 最后更新时间：${time}`);
-
-        return true;
-
+        await execGit('git', ['clone', '--depth=1', '--', this.getDownIllUrl(), originalIllPath])
+        await this.artworkFinished()
     }
 
-    /**
-     * 更新
-     * @returns
-     */
-    async ill_runUpdate() {
+    async artworkFinished() {
+        const log = await this.getLog(originalIllPath, 'HEAD')
+        if (log.length) await sendMessage(this.e, updateMessages.log.text(log))
+    }
 
-        try {
-            var gitCfg = fs.readFileSync(`${originalIllPath}/.git/config`, "utf8")
-
-            // console.info(gitCfg)
-
-            gitCfg = gitCfg.replace(/url\s*=\s*(.*)/, `url = ${this.getDownIllUrl()}`)
-            // console.info(gitCfg)
-
-            fs.writeFileSync(`${originalIllPath}/.git/config`, gitCfg, "utf8")
-        } catch (err) {
-            logger.error(err)
+    async ill_runUpdate(automatic = false) {
+        const repoPath = shellPath(originalIllPath)
+        await execGit('git', ['-C', originalIllPath, 'remote', 'set-url', 'origin', this.getDownIllUrl()])
+        if (!await this.runGit(`git -C ${repoPath} fetch --all --prune --depth=1`)) return
+        const changes = await this.fileChanges(originalIllPath, 'origin/main', true)
+        if (!changes.length) {
+            if (!automatic) await sendMessage(this.e, updateMessages.ill.upToDate(await this.ill_getTime()))
+            return
         }
-
-
-        let repoPath = shellPath(originalIllPath);
-        // --depth=1 把历史截断回单个提交；但被截断的旧提交仍被 reflog 引用而保持可达，
-        // 必须先清掉 reflog 再 repack，才能真正丢弃它们，否则 .git 会随每次更新持续变大。
-        let command = [
-            `git -C ${repoPath} fetch --all --prune --depth=1`,
+        // 清理浅克隆遗留的不可达对象
+        const command = [
             `git -C ${repoPath} reset --hard origin/main`,
             `git -C ${repoPath} clean -fd`,
             `git -C ${repoPath} reflog expire --expire=now --expire-unreachable=now --all`,
             `git -C ${repoPath} repack -a -d -q`
         ].join(" && ");
-        sendMessage(this.e, updateMessages.ill.startingUpdate)
-
-        /** 获取上次提交的commitId，用于获取日志时判断新增的更新日志 */
-        this.oldCommitId = await this.ill_getcommitId();
-        uping = true;
-        let ret = await this.execSync(command);
-        uping = false;
-
-        if (ret.error) {
-            logger.mark(`${this.e.logFnc} 曲绘文件更新失败QAQ!`);
-            this.gitErr(ret.error, ret.stdout);
-            return false;
-        }
-
-        /** 获取插件提交的最新时间 */
-        let time = await this.ill_getTime();
-
-        if (/(Already up[ -]to[ -]date|已经是最新的)/.test(ret.stdout)) {
-            await sendMessage(this.e, updateMessages.ill.upToDate(time))
-        } else {
-            await sendMessage(this.e, updateMessages.ill.current(time));
-            this.isUp = true;
-            /** 获取phi-plugin-ill的更新日志 */
-            let log = await this.ill_getLog();
-            await sendMessage(this.e, updateMessages.ill.log(log))
-        }
-
-        logger.mark(`${this.e.logFnc} 最后更新时间：${time}`);
-
-        return true;
+        if (await this.runGit(command)) await this.artworkFinished()
     }
 
     getDownIllUrl() {
@@ -394,61 +249,6 @@ export class phiupdate extends phiPluginBase {
             return downIllUrl
         }
         return `${String(githubProxy).replace(/\/$/, '')}/${downIllUrl}`
-    }
-
-    /**
-     * 获取phi-plugin-ill的更新日志
-     * @returns
-     */
-    async ill_getLog() {
-        let cm = `cd ${shellPath(originalIllPath)} && git log  -20 --oneline --pretty=format:"%h||[%cd]  %s" --date=format:"%m-%d %H:%M"`;
-
-        let logAll;
-        try {
-            logAll = await execSync(cm, { encoding: "utf-8" });
-        } catch (error) {
-            // @ts-ignore
-            logger.error(error.toString());
-            // @ts-ignore
-            this.reply(error.toString());
-        }
-
-        if (!logAll) return false;
-
-        logAll = logAll.split("\n");
-
-        let log = [];
-        for (let str of logAll) {
-            // @ts-ignore
-            str = str.split("||");
-            if (str[0] == this.oldCommitId) break;
-            if (str[1].includes("Merge branch")) continue;
-            log.push(str[1]);
-        }
-        if (!Config.getUserCfg('config', 'isGuild')) {
-            log.push(updateWords.log.moreInfo);
-        }
-
-        let line = log.length;
-
-        if (line <= 1) return "";
-
-
-        log = await common.makeForwardMsg(this.e, log, updateWords.log.illHeader(line - 1))
-        return log;
-    }
-
-    /**
-     * 获取上次提交的commitId
-     * @returns
-     */
-    async ill_getcommitId() {
-        let cm = `git -C ${shellPath(originalIllPath)} rev-parse --short HEAD`;
-
-        let commitId = await execSync(cm, { encoding: "utf-8" });
-        commitId = lodash.trim(commitId);
-
-        return commitId;
     }
 
     /**

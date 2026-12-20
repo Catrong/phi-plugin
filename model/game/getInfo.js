@@ -366,6 +366,10 @@ class getInfo {
         }
     }
 
+    reloadAllInfo() {
+        return this.runInfoReload([...getInfo.infoReloadOrder])
+    }
+
     /** 全量加载曲目信息（启动与更新曲库后调用） */
     async init() {
         if (!fs.existsSync(path.join(originalIllPath, '.git'))) {
@@ -383,7 +387,7 @@ class getInfo {
         try {
             logger.info(`[phi-plugin]初始化曲目信息`)
             this.setupInfoWatchers()
-            await this.runInfoReload([...getInfo.infoReloadOrder])
+            await this.reloadAllInfo()
             logger.info(`[phi-plugin]初始化曲目信息完成`)
         } finally {
             this.initIng = false

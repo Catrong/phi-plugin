@@ -1319,11 +1319,9 @@ export const updateWords = {
         failed: (/** @type {unknown} */ err) => `phi-plugin更新失败QAQ!${err}`,
         illFailed: (/** @type {unknown} */ err) => `曲绘文件更新失败QAQ!${err}`,
         upToDate: (/** @type {string} */ time) => `phi-plugin已经是最新版本\n最后更新时间：${time}`,
-        current: (/** @type {string} */ time) => `phi-plugin\n最后更新时间：${time}`,
     },
     ill: {
         upToDate: (/** @type {string} */ time) => `曲绘文件已经是最新版本\n最后更新时间：${time}`,
-        current: (/** @type {string} */ time) => `phi-plugin-ill\n最后更新时间：${time}`,
     },
     gitErr: {
         timeout: (/** @type {string} */ remote) => `更新失败QAQ！\n连接超时：${remote}`,
@@ -1335,11 +1333,6 @@ export const updateWords = {
             stdout,
             '\n请解决冲突后再更新，或者执行#phi强制更新，放弃本地修改',
         ].join('\n'),
-    },
-    log: {
-        header: (/** @type {number} */ count) => `phi-plugin更新日志，共${count}条`,
-        illHeader: (/** @type {number} */ count) => `phi-plugin-ill更新日志，共${count}条`,
-        moreInfo: '更多详细信息，请前往github查看\nhttps://github.com/Catrong/phi-plugin',
     },
 }
 
@@ -1353,27 +1346,16 @@ export const updateMessages = {
         updating: { text: '已有命令更新中..请勿重复操作' },
         failed: (/** @type {unknown} */ err) => ({ text: updateWords.update.failed(err) }),
         illFailed: (/** @type {unknown} */ err) => ({ text: updateWords.update.illFailed(err) }),
-        restarting: { text: '更新完毕，正在重启云崽以应用更新' },
-        updatedNoRestart: { text: '更新完毕，本次更新不需要进行重启' },
-        forceStarting: { text: '开始执行强制更新操作，请稍等' },
-        starting: { text: '开始执行更新操作，请稍等' },
         upToDate: (/** @type {string} */ time) => ({ text: updateWords.update.upToDate(time) }),
-        current: (/** @type {string} */ time) => ({ text: updateWords.update.current(time) }),
     },
     ill_update: {
         noPermission: { text: '无权限' },
         updating: { text: '已有命令更新中..请勿重复操作' },
-        finished: { text: '更新完毕' },
     },
     ill: {
-        startingClone: { text: '开始下载曲绘文件' },
-        startingUpdate: { text: '开始更新曲绘文件，请稍等' },
         upToDate: (/** @type {string} */ time) => ({ text: updateWords.ill.upToDate(time) }),
-        current: (/** @type {string} */ time) => ({ text: updateWords.ill.current(time) }),
-        log: (/** @type {any} */ message) => ({ text: message }),
     },
     log: {
-        forward: (/** @type {any} */ message) => ({ text: message }),
         text: (/** @type {string[]} */ lines) => ({ text: lines.join('\n') }),
     },
     gitErr: {
@@ -2238,6 +2220,4 @@ export const gameScoreMessages = {
             `${name}　${score} 分　${plays} 局　最高 ${best}`,
     },
 }
-
-
 
