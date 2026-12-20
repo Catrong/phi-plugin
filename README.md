@@ -58,9 +58,9 @@ pnpm install -P
 ```
 
 > [!WARNING]
-> 请使用主人权限执行该指令以下载曲绘，否则相关曲绘将无法正常展示！（可以是标准输入或者其他平台）
+> 请使用主人权限执行该指令以下载曲绘，否则部分曲绘将无法正常展示！（可以是标准输入或者其他平台）
 > 
->```txt
+>```
 > /phi downill
 >```
 
@@ -79,7 +79,7 @@ pnpm install -P
 
 <details>
 
-<summary>展开</summary>
+<summary>安装步骤</summary>
 
 在已有的 Koishi 4 项目根目录执行（需要 Node.js，克隆或更新时需要 Git）：
 
@@ -189,85 +189,85 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 
 #### **以下为用户功能**
 
-| **功能名称** | **功能说明**
-| :- | :-
-| `#phi帮助` | 获取帮助
-| `#phi (cn\|gb)?(bind\|绑定)xxx` | 绑定sessionToken，支持国服/国际服，默认为国服
-| `#phi (unbind\|解绑)` | 仅清除当前 Bot 本地保存的 sessionToken、API ID、存档和历史，不修改 API 平台绑定
-| `#phi clean` | 删除所有记录
-| `#phi (update\|更新存档)` | 更新存档
-| `#phi (rks\|pgr\|b30)` | 查询rks，会提供得出的b30结果
-| `#phi x30` | 查询1Good b30
-| `#phi fc30` | 查询Full Combo b30
-| `杠批比三零` | 同上
-| `#phi info(1\|2)?` | 查询个人统计信息
-| `#phi lmtacc [0-100]` | 计算限制最低 ACC 后的 RKS
-| `#phi (lvsco(re)\|scolv) <定数范围> <难度>` | 获取区间成绩
-| `#phi chap <章节名称\|help>` | 获取章节成绩
-| `#phi ahv <定数>[-v 版本]` | 获取定数成绩表
-| `#phi 理论分表 [-v 版本]` | 查看指定版本的理论RKS分表（模拟数据，不依赖存档）
-| `#phi list <-dif 定数范围> <-acc ACC范围> <EZ\|HD\|IN\|AT> <NEW\|C\|B\|A\|S\|V\|FC\|PHI>` | 获取区间每首曲目的成绩
-| `#phi hisb30` | 根据历史记录计算B30变化情况
-| `#phi best1(+)` | 查询文字版b30（或更多），最高b99
-| `#phi (score\|单曲成绩)xxx  [-dif 难度] [-or acc\|score\|fc\|time] [-unrank]` | 获取单曲成绩及这首歌的推分建议，参数为对分数排行的参数，目前仅开启API后有效
-| `#phi (suggest\|推分)` | 获取可以让RKS+0.01的曲目及其所需ACC
-| `#phi (ranklist\|排行榜) [名次]` | 获取 RKS 排行榜
-| `#phi rankfind <rks>` | 获取有多少人大于查询 RKS
-| `#phi data` | 获取用户data数量
-| `#phi (guess\|猜曲绘) [-l <0-3>]` | 猜曲绘，回答无特殊命令，直接回复，如果不是曲名就不会说话，如果是不正确的曲名会回复。#ans 结束
-| `#phi (ltr\|开字母)` | 根据字母猜曲名，#出/#open... 开指定的字母，#第n个/#nX.xxx 进行回答，#ans 获取答案
-| `#phi (tipgame\|提示猜曲)` | 根据提示猜曲名，#tip获得下一条提示，#ans 获取答案，回答直接回复
-| `#phi (弗一把\|friberg\|fib\|fri) [难度=EZ\|HD\|IN\|AT] [定数下限，如 14.1 / 14.1+ / 连写 fib14.3，均表示该定数及以上]` | 弗一把猜歌，直接回复曲名猜测，每次猜测都会对比谱师（真实名录来源于 daogemm.github.io；双方都有真实名录时，多名谱师有一人重合即视为相近）、首次收录版本（含上线时间）、章节、是否独占、定数、BPM、物量与答案的异同，#ans 获取答案；定数与物量以指定难度的谱面为准，回答有个人与群聊冷却，参与人数越多可猜次数越多
-| `#phi grks` / `#phi 猜rks` | 猜 RKS 小游戏：从本地已绑定存档随机抽一个 B30 出题，猜错时由系统自动提示（第 N 条后公开位置，再给统计与课题完成度），`grks 15.25` 猜测，`grks ans` 公布答案；`grks match` 进入匹配池，按匹配场次差与正确率差配对，`grks hint B7`（等价 `grks hint 1 B7`）/ `grks hint 3 [histogram\|range]` / `grks hint 4` 向对手公开自己的成绩或统计（提示回合的每条消息本身就是提示者视角的 B30 图，未公开部分带遮罩并标出可用指令，提交提示后只回一条文字确认；成绩位置与单机一致，第 5 次提示后才公开），同回合结算，`grks cancel` 退出；`grks lb [单机\|匹配] [积分\|胜率\|准确率] [页码]` 查看排行榜（每局 10/提示条数 分；准确率榜展示平均所需提示数且需完成 10 局以上，胜率榜同样要求 10 场以上）
-| `#phi (song\|曲) xxx` | 查询phigros中某一曲目的图鉴，支持设定别名
-| `#phi chart <曲名> [难度=IN]` | 查询phigros中某一谱面的详细信息
-| `#phi tag <曲名> [难度=IN] <标签>` | 查看谱面标签，标签可选项见回复说明，难度默认为IN
-| `#phi settag <曲名> [难度=IN] <标签>` | 给谱面打标签，推荐先使用/tag查询标签列表，难度默认为IN
-| `#phi (comment\|cmt\|评论\|评价) <曲名> [难度=IN](换行)<内容>` | 评论曲目，难度默认为IN
-| `#phi recmt <评论ID>` | 查看并确认是否删评，仅发送者和主人权限，需要二次确认
-| `#phi mycmt` | 查看自己的云端评论
-| `#phi (table\|定数表) <定数>` | 查询phigros定数表
-| `#phi (difHis\|历史定数)` | 查询曲目历史定数
-| `#phi new` | 查询更新的曲目
-| `#phi tips` | 随机tips
-| `#phi jrrp` | 今日人品
-| `#phi alias xxx` | 查询某一曲目的别名
-| `#phi (rand\|随机) [定数] [难度]` | 根据条件随机曲目，条件支持难度、定数，难度可以多选，定数以-作为分隔
-| `#phi randclg [课题总值] [难度] ([曲目定数范围])` | 随机课题 eg: /rand 40 (IN 13-15)
-| `#phi (曲绘\|ill\|Ill) xxx` | 查询phigros中某一曲目的曲绘
-| `#phi (search\|查询\|检索) <条件 值>` | 检索曲库中的曲目，支持BPM 定数 物量，条件 bpm dif cmb，值可以为区间，以 - 间隔
-| `#phi (theme\|主题) [编号]` | 切换绘图主题，页面级样式按主题包配置生效
-| `#phi (myset\|个人设置)` | 查看和修改用户设置，参数为设置项名称，值支持使用序号选择，建议先查看设置项列表
-| `sign/签到` | 签到获取Notes
-| `task/我的任务` | 查看自己的任务
-| `retask/刷新任务` | 刷新任务，需要花费20Notes
-| `#phi (send\|送\|转) <目标> <数量>` | 送给目标Note，支持@或QQ号
+| **命令头** | **指令名称** | **功能说明**
+| :- | :- | :-
+| - |`#phi帮助` | 获取帮助
+| `#phi` | `(cn\|gb)?(bind\|绑定)xxx` | 绑定sessionToken，支持国服/国际服，默认为国服
+| `#phi` | `(unbind\|解绑)` | 仅清除当前 Bot 本地保存的 sessionToken、API ID、存档和历史，不修改 API 平台绑定
+| `#phi` | `clean` | 删除所有记录
+| `#phi` | `(update\|更新存档)` | 更新存档
+| `#phi` | `(rks\|pgr\|b30)` | 查询rks，会提供得出的b30结果
+| `#phi` | `x30` | 查询1Good b30
+| `#phi` | `fc30` | 查询Full Combo b30
+| - | `杠批比三零` | 同上
+| `#phi` | `info(1\|2)?` | 查询个人统计信息
+| `#phi` | `lmtacc [0-100]` | 计算限制最低 ACC 后的 RKS
+| `#phi` | `(lvsco(re)\|scolv) <定数范围> <难度>` | 获取区间成绩
+| `#phi` | `chap <章节名称\|help>` | 获取章节成绩
+| `#phi` | `ahv <定数>[-v 版本]` | 获取定数成绩表
+| `#phi` | `理论分表 [-v 版本]` | 查看指定版本的理论RKS分表（模拟数据，不依赖存档）
+| `#phi` | `list <-dif 定数范围> <-acc ACC范围> <EZ\|HD\|IN\|AT> <NEW\|C\|B\|A\|S\|V\|FC\|PHI>` | 获取区间每首曲目的成绩
+| `#phi` | `hisb30` | 根据历史记录计算B30变化情况
+| `#phi` | `best1(+)` | 查询文字版b30（或更多），最高b99
+| `#phi` | `(score\|单曲成绩)xxx  [-dif 难度] [-or acc\|score\|fc\|time] [-unrank]` | 获取单曲成绩及这首歌的推分建议，参数为对分数排行的参数，目前仅开启API后有效
+| `#phi` | `(suggest\|推分)` | 获取可以让RKS+0.01的曲目及其所需ACC
+| `#phi` | `(ranklist\|排行榜) [名次]` | 获取 RKS 排行榜
+| `#phi` | `rankfind <rks>` | 获取有多少人大于查询 RKS
+| `#phi` | `data` | 获取用户data数量
+| `#phi` | `(guess\|猜曲绘) [-l <0-3>]` | 猜曲绘，回答无特殊命令，直接回复，如果不是曲名就不会说话，如果是不正确的曲名会回复。#ans 结束
+| `#phi` | `(ltr\|开字母)` | 根据字母猜曲名，#出/#open... 开指定的字母，#第n个/#nX.xxx 进行回答，#ans 获取答案
+| `#phi` | `(tipgame\|提示猜曲)` | 根据提示猜曲名，#tip获得下一条提示，#ans 获取答案，回答直接回复
+| `#phi` | `(弗一把\|friberg\|fib\|fri) [难度=EZ\|HD\|IN\|AT] [定数下限，如 14.1 / 14.1+ / 连写 fib14.3，均表示该定数及以上]` | 弗一把猜歌，直接回复曲名猜测，每次猜测都会对比谱师（真实名录来源于 daogemm.github.io；双方都有真实名录时，多名谱师有一人重合即视为相近）、首次收录版本（含上线时间）、章节、是否独占、定数、BPM、物量与答案的异同，#ans 获取答案；定数与物量以指定难度的谱面为准，回答有个人与群聊冷却，参与人数越多可猜次数越多
+| `#phi` | `grks` / `#phi` |猜rks` | 猜 RKS 小游戏：从本地已绑定存档随机抽一个 B30 出题，猜错时由系统自动提示（第 N 条后公开位置，再给统计与课题完成度），`grks 15.25` 猜测，`grks ans` 公布答案；`grks match` 进入匹配池，按匹配场次差与正确率差配对，`grks hint B7`（等价 `grks hint 1 B7`）/ `grks hint 3 [histogram\|range]` / `grks hint 4` 向对手公开自己的成绩或统计（提示回合的每条消息本身就是提示者视角的 B30 图，未公开部分带遮罩并标出可用指令，提交提示后只回一条文字确认；成绩位置与单机一致，第 5 次提示后才公开），同回合结算，`grks cancel` 退出；`grks lb [单机\|匹配] [积分\|胜率\|准确率] [页码]` 查看排行榜（每局 10/提示条数 分；准确率榜展示平均所需提示数且需完成 10 局以上，胜率榜同样要求 10 场以上）
+| `#phi` | `(song\|曲) xxx` | 查询phigros中某一曲目的图鉴，支持设定别名
+| `#phi` | `chart <曲名> [难度=IN]` | 查询phigros中某一谱面的详细信息
+| `#phi` | `tag <曲名> [难度=IN] <标签>` | 查看谱面标签，标签可选项见回复说明，难度默认为IN
+| `#phi` | `settag <曲名> [难度=IN] <标签>` | 给谱面打标签，推荐先使用/tag查询标签列表，难度默认为IN
+| `#phi` | `(comment\|cmt\|评论\|评价) <曲名> [难度=IN](换行)<内容>` | 评论曲目，难度默认为IN
+| `#phi` | `recmt <评论ID>` | 查看并确认是否删评，仅发送者和主人权限，需要二次确认
+| `#phi` | `mycmt` | 查看自己的云端评论
+| `#phi` | `(table\|定数表) <定数>` | 查询phigros定数表
+| `#phi` | `(difHis\|历史定数)` | 查询曲目历史定数
+| `#phi` | `new` | 查询更新的曲目
+| `#phi` | `tips` | 随机tips
+| `#phi` | `jrrp` | 今日人品
+| `#phi` | `alias xxx` | 查询某一曲目的别名
+| `#phi` | `(rand\|随机) [定数] [难度]` | 根据条件随机曲目，条件支持难度、定数，难度可以多选，定数以-作为分隔
+| `#phi` | `randclg [课题总值] [难度] ([曲目定数范围])` | 随机课题 eg: /rand 40 (IN 13-15)
+| `#phi` | `(曲绘\|ill\|Ill) xxx` | 查询phigros中某一曲目的曲绘
+| `#phi` | `(search\|查询\|检索) <条件 值>` | 检索曲库中的曲目，支持BPM 定数 物量，条件 bpm dif cmb，值可以为区间，以 - 间隔
+| `#phi` | `(theme\|主题) [编号]` | 切换绘图主题，页面级样式按主题包配置生效
+| `#phi` | `(myset\|个人设置)` | 查看和修改用户设置，参数为设置项名称，值支持使用序号选择，建议先查看设置项列表
+| `#phi` | `sign/签到` | 签到获取Notes
+| `#phi` | `task/我的任务` | 查看自己的任务
+| `#phi` | `retask/刷新任务` | 刷新任务，需要花费20Notes
+| `#phi` | `(send\|送\|转) <目标> <数量>` | 送给目标Note，支持@或QQ号
 
 #### **以下为管理功能**
 
-| 功能名称 | 功能说明
-| :- | :-
-| `#phi backup (back)?` | 备份存档文件，+ back 发送该备份文件，自动保存在 /phi-plugin/backup/ 目录下
-| `#phi restore` | 从备份中还原，不会丢失已有数据，需要将文件放在 /phi-plugin/backup/ 目录下
-| `#phi(设置别名\|setnick) xxx ---> xxx` | 设置某一歌曲的别名，格式为 原名(或已有别名) ---> 别名（会自动过滤--->两边的空格）
-| `#phi(删除别名\|delnick) xxx` | 删除某一歌曲的别名
-| `#phi(强制\|qz)?(更新\|gx)` | 更新本插件
-| `#phi repu` | 重启puppeteer
-| `#下载曲绘\|down ill` | 下载曲绘到本地
-| `#phi get <名次>` | 获取排行榜上某一名次的sessionToken
-| `#phi del <sessionToken>` | 禁用某一sessionToken
-| `#phi allow <sessionToken>` | 恢复某一sessionToken
-| `#phi (set\|设置)<功能><值>` | 修改设置，建议先/phi set查看功能名称，没有空格
-| `#phi ban <功能>` | 禁用某一类功能，详见 [功能参数说明](#phi-ban-%E5%8A%9F%E8%83%BD%E5%8F%82%E6%95%B0%E8%AF%B4%E6%98%8E)
-| `#phi 获取Bot认领链接` | **主人命令** 获取 15 分钟内有效的 Bot 平台认领链接，建议私聊发送
-| `#phi 重置API Bot身份` | **主人命令** 重新申请一套 API Bot 身份，仅用于凭据丢失、被撤销或主动更换身份
+| **命令头** | **指令名称** | **功能说明**
+| :- | :- | :-
+| `#phi` | `backup (back)?` | 备份存档文件，+ back 发送该备份文件，自动保存在 /phi-plugin/backup/ 目录下
+| `#phi` | `restore` | 从备份中还原，不会丢失已有数据，需要将文件放在 /phi-plugin/backup/ 目录下
+| `#phi` | `(设置别名\|setnick) xxx ---> xxx` | 设置某一歌曲的别名，格式为 原名(或已有别名) ---> 别名（会自动过滤--->两边的空格）
+| `#phi` | `(删除别名\|delnick) xxx` | 删除某一歌曲的别名
+| - |`#phi(强制\|qz)?(更新\|gx)` | 更新本插件
+| `#phi` | `repu` | 重启puppeteer
+| - | `#下载曲绘\|down ill` | 下载曲绘到本地
+| `#phi` | `get <名次>` | 获取排行榜上某一名次的sessionToken
+| `#phi` | `del <sessionToken>` | 禁用某一sessionToken
+| `#phi` | `allow <sessionToken>` | 恢复某一sessionToken
+| `#phi` | `(set\|设置)<功能><值>` | 修改设置，建议先/phi set查看功能名称，没有空格
+| `#phi` | `ban <功能>` | 禁用某一类功能，参数详见 [功能参数说明](#phi-ban-%E5%8A%9F%E8%83%BD%E5%8F%82%E6%95%B0%E8%AF%B4%E6%98%8E)
+| `#phi` | `获取Bot认领链接` | **主人命令** 获取 15 分钟内有效的 Bot 平台认领链接，建议私聊发送
+| `#phi` | `重置API Bot身份` | **主人命令** 重新申请一套 API Bot 身份，仅用于凭据丢失、被撤销或主动更换身份
 
 <details open>  
 <summary>功能参数说明</summary>
 
 #### `#phi ban` 功能参数说明
 
-| 参数 | 功能 | 影响指令
+| **参数** | **功能** | **影响指令**
 | :- | :- | :-
 | 全部 | 全部功能 | 所有
 | help | 帮助功能 | /help /tkhelp /myset
@@ -291,21 +291,21 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 
 可在设置项手动设置打开与关闭，开启后，将自动同步用户在Phi-Plugin系列应用（网页、云崽，暂不含koishi）使用记录与历史成绩到API端，且部分功能需要开启API后才能使用
 
-| 功能名称 | 功能说明
-| :- | :-
-| `#phi (bind\|绑定) <userId>` | 开启查分API可用，绑定API账号
-| `#phi setApiToken <token>` | 设置API Token
-| `#phi tokenList` | 获取当前绑定的平台列表
-| `#phi auth <api Token>` | 通过API Token 获取 sessionToken
-| `#phi alias submit 曲目 \| 别名 \| 备注` | 私聊提交曲目别名提案 |
-| `#phi alias mine` | 查询自己的别名提案 |
-| `#phi alias appeal 提案ID \| 理由` | 私聊申请公开评审 |
-| `#phi alias public` | 查询正在公开投票的提案 |
-| `#phi alias vote 提案ID 赞成/反对` | 参与公开投票或改票 |
-| `#phi alias unvote 提案ID` | 撤回公开投票 |
-| `#phi clearApiData` | 永久注销 phi-api 账号并清除云端数据，需要 Phigros SSTK 权限及二次确认
-| `#phi updateHistory` | 将BOT端的历史成绩更新到API端
-| `#phi updateUserToken` | **主人命令** 上传当前BOT端的用户Token到API端
+| **命令头** | **功能名称** | **功能说明**
+| :- | :- | :-
+| `#phi` | `(bind\|绑定) <userId>` | 开启查分API可用，绑定API账号
+| `#phi` | `setApiToken <token>` | 设置API Token
+| `#phi` | `tokenList` | 获取当前绑定的平台列表
+| `#phi` | `auth <api Token>` | 通过API Token 获取 sessionToken
+| `#phi` | `alias submit 曲目 \| 别名 \| 备注` | 私聊提交曲目别名提案 |
+| `#phi` | `alias mine` | 查询自己的别名提案 |
+| `#phi` | `alias appeal 提案ID \| 理由` | 私聊申请公开评审 |
+| `#phi` | `alias public` | 查询正在公开投票的提案 |
+| `#phi` | `alias vote 提案ID 赞成/反对` | 参与公开投票或改票 |
+| `#phi` | `alias unvote 提案ID` | 撤回公开投票 |
+| `#phi` | `clearApiData` | 永久注销 phi-api 账号并清除云端数据，需要 Phigros SSTK 权限及二次确认
+| `#phi` | `updateHistory` | 将BOT端的历史成绩更新到API端
+| `#phi` | `updateUserToken` | **主人命令** 上传当前BOT端的用户Token到API端
 
 #### Bot 平台认领（Bot 主人）
 
