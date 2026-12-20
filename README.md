@@ -83,7 +83,7 @@ pnpm install -P
 
 在已有的 Koishi 4 项目根目录执行（需要 Node.js，克隆或更新时需要 Git）：
 
-```sh
+```bash
 node ./external/phi-plugin/scripts/install-koishi.cjs
 ```
 
@@ -91,7 +91,7 @@ node ./external/phi-plugin/scripts/install-koishi.cjs
 
 脚本会生成独立的 `koishi-plugin-phi-plugin` 包装包、安装依赖，并在 `koishi.yml` 登记插件，让 WebUI 能识别插件并显示配置表单。**不会修改本体 `phi-plugin/package.json`**，但会修改 Koishi 宿主的 `package.json` 和锁文件。已有插件配置、凭据、禁用状态及 Puppeteer 设置会保留；旧的相对路径入口会迁移为标准插件名。
 
-```sh
+```bash
 # 预览安装计划，不修改文件
 node ./external/phi-plugin/scripts/install-koishi.cjs --dry-run
 # 从其他目录执行时指定 Koishi 根目录
@@ -190,7 +190,7 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 #### **以下为用户功能**
 
 | **命令头** | **指令名称** | **功能说明**
-| :- | :- | :-
+| :-: | :- | :-
 | - |`#phi帮助` | 获取帮助
 | `#phi` | `(cn\|gb)?(bind\|绑定)xxx` | 绑定sessionToken，支持国服/国际服，默认为国服
 | `#phi` | `(unbind\|解绑)` | 仅清除当前 Bot 本地保存的 sessionToken、API ID、存档和历史，不修改 API 平台绑定
@@ -246,7 +246,7 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 #### **以下为管理功能**
 
 | **命令头** | **指令名称** | **功能说明**
-| :- | :- | :-
+| :-: | :- | :-
 | `#phi` | `backup (back)?` | 备份存档文件，+ back 发送该备份文件，自动保存在 /phi-plugin/backup/ 目录下
 | `#phi` | `restore` | 从备份中还原，不会丢失已有数据，需要将文件放在 /phi-plugin/backup/ 目录下
 | `#phi` | `(设置别名\|setnick) xxx ---> xxx` | 设置某一歌曲的别名，格式为 原名(或已有别名) ---> 别名（会自动过滤--->两边的空格）
@@ -292,7 +292,7 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 可在设置项手动设置打开与关闭，开启后，将自动同步用户在Phi-Plugin系列应用（网页、云崽，暂不含koishi）使用记录与历史成绩到API端，且部分功能需要开启API后才能使用
 
 | **命令头** | **功能名称** | **功能说明**
-| :- | :- | :-
+| :-: | :- | :-
 | `#phi` | `(bind\|绑定) <userId>` | 开启查分API可用，绑定API账号
 | `#phi` | `setApiToken <token>` | 设置API Token
 | `#phi` | `tokenList` | 获取当前绑定的平台列表
@@ -326,7 +326,6 @@ Koishi 的全局前缀与 `cmdhead` 分别生效。例如 Koishi 前缀为 `!`�
 #### 关于权限的详细说明：
 
 仅通过查分ID即可绑定与获取存档，首次使用`sessionToken`绑定时会将`API Token`设置为`sessionToken`，且用户绑定时若提供`sessionToken`，bot端本地会保存。
-
 
 
 ---
