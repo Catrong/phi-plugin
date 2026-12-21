@@ -42,6 +42,9 @@ test('用户设置页快捷指令：每段带标题，已选项的序号换成 �
             showB30Analysis: true,
         }))
         const lines = markdown.split('\n')
+        assert.ok(markdown.includes('[[1]全部统计（混合显示）]'))
+        assert.ok(markdown.includes('[[2]仅 B30]'))
+        assert.ok(markdown.includes('command=%2Fp%20myset%20avgkind%201'))
         assert.deepEqual(
             lines.filter(line => line && !line.startsWith('[')),
             ['主题风格', 'B30统计数据展示', 'B30均值条配色', 'API功能开关', 'B30统计分析'],

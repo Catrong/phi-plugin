@@ -52,10 +52,11 @@ export default class PluginData {
     this.theme = 'default'
     this.setThemePreference(data?.theme)
 
-    /**@type {"all" | "b30" | "top"} */
+    /**@type {"all" | "mixed" | "b30" | "top" | "none"} */
     this.b30AvgKind = "all"
     switch (data?.b30AvgKind) {
       case "all":
+      case "mixed":
       case "b30":
       case "top":
       case "none":

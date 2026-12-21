@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import Save from '../model/save/Save.js'
+import Save, { applyAllAverages } from '../model/save/Save.js'
 import getInfo from '../model/game/getInfo.js'
 import fCompute from '../model/game/fCompute.js'
 
@@ -18,6 +18,33 @@ const BEST_SLOTS = 27
 const PHI_SLOTS = 3
 const DIVISOR = BEST_SLOTS + PHI_SLOTS
 const RANKS = ['EZ', 'HD', 'IN', 'AT']
+
+test('混合统计始终展示两阶段均值，全部统计仅在前 27 首达标后切换', () => {
+    const groups = {
+        '2990,3010': { song: { IN: /** @type {[number, number]} */ ([95, 10]) } },
+        '3010,3040': { song: { IN: /** @type {[number, number]} */ ([98, 10]) } },
+    }
+    for (const acc of [94, 95, 98]) {
+        for (const mixed of [true, false]) {
+            /** @type {Parameters<typeof applyAllAverages>[0]} */
+            const cards = Array.from({ length: 28 }, (_, i) => ({ id: 'song', rank: 'IN', acc: i === 27 ? 90 : acc }))
+            applyAllAverages(cards, groups, 15.01, mixed)
+            assert.equal(cards[0].accAvg, mixed ? 'Avg: 95.0000% / 98.0000%' : acc < 95 ? 'Avg: 95.0000%' : 'Avg: 98.0000%')
+            assert.equal(cards[0].accKind, acc < 95 ? 'Lower' : acc < 98 ? 'Hyper' : 'Finished')
+            assert.equal(cards[27].accAvg, cards[0].accAvg)
+        }
+    }
+})
+
+test('混合统计保留缺失阶段的位置，不为无数据谱面生成均值', () => {
+    /** @type {Parameters<typeof applyAllAverages>[0]} */
+    const cards = ['base', 'upper', 'missing'].map(id => ({ id, rank: 'IN', acc: 96 }))
+    applyAllAverages(cards, {
+        '2990,3010': { base: { IN: [95, 10] } },
+        '3010,3040': { upper: { IN: [98, 10] } },
+    }, 15.01, true)
+    assert.deepEqual(cards.map(card => card.accAvg), ['Avg: 95.0000% / —', 'Avg: — / 98.0000%', undefined])
+})
 
 /** @param {number} acc @param {number} difficulty */
 function rks(acc, difficulty) {

@@ -14,6 +14,46 @@ import LevelRecordInfo from '../game/LevelRecordInfo.js'
 import { buildPool, minUpRks as coreMinUpRks, suggest as coreSuggest } from '../game/phi-core/index.js'
 
 
+/**
+ * @param {{ id: string, rank: string, acc: number, accAvg?: string | number, accKind?: string }[]} cards
+ * @param {Parameters<typeof lookupAvgRange>[0]} groups
+ * @param {number} rks
+ * @param {boolean} mixed
+ * @param {boolean} [raw]
+ */
+export function applyAllAverages(cards, groups, rks, mixed, raw = false) {
+    const start = Math.floor((rks - 0.05) / 0.05)
+    const end = (rks + 0.05) / 0.05
+    const first = lookupAvgRange(groups, { minRks: start * 0.05, maxRks: Math.floor(end) * 0.05 })
+    if (!first && !mixed) throw new Error('avg-getAllSongAccAvg failed')
+    const passed = cards.slice(0, 27).every(card => {
+        if (card.rank === 'LEGACY') return true
+        const avg = first?.[card.id]?.[card.rank]?.[0]
+        return avg == null || card.acc >= avg
+    })
+    const second = mixed || passed ? lookupAvgRange(groups, {
+        minRks: (start + 2) * 0.05, maxRks: (Math.ceil(end) + 2) * 0.05
+    }) : undefined
+    if (!first && !second) throw new Error('avg-getAllSongAccAvg failed')
+
+    /** @param {number | undefined} value */
+    const format = value => value == null ? '—' : `${value.toFixed(4)}%`
+    for (const [index, card] of cards.entries()) {
+        if (card.rank === 'LEGACY') continue
+        const base = first?.[card.id]?.[card.rank]?.[0]
+        const upper = second?.[card.id]?.[card.rank]?.[0]
+        const useUpper = upper != null && (passed || base == null)
+        const avg = useUpper ? upper : base
+        if (avg == null || (!mixed && passed && index >= 27 && !useUpper)) continue
+        card.accKind = useUpper
+            ? (card.acc < avg ? 'Hyper' : 'Finished')
+            : (card.acc < avg ? 'Lower' : 'Higher')
+        card.accAvg = raw ? avg : mixed
+            ? `Avg: ${format(base)} / ${format(upper)}`
+            : `Avg: ${format(avg)}`
+    }
+}
+
 export default class Save {
 
     /**
@@ -278,7 +318,7 @@ export default class Save {
      * @param {botEvent} e
      * @param {number} num B几
      * @param {object} option
-     * @param {"all" | "b30" | "top" | "none"} [option.avgType]
+     * @param {"all" | "mixed" | "b30" | "top" | "none"} [option.avgType]
      * @param {"red" | "gold" | "blue" | "green"} [option.color]
      * @param {boolean} [option.avgValue] 平均值是否直接返回
      * @param {boolean} [option.allPhi] 是否计算所有phi成绩而非仅限p3
@@ -354,54 +394,8 @@ export default class Save {
             try {
 
                 const snapshot = option.avgType === 'top' ? undefined : await localAvgSnapshot()
-                if (!option.avgType || option.avgType === "all") {
-                    const res = lookupAvgRange(snapshot?.all, {
-                        minRks: Math.floor((com_rks - 0.05) / 0.05) * 0.05,
-                        maxRks: Math.floor((com_rks + 0.05) / 0.05) * 0.05
-                    })
-                    if (!res) {
-                        throw new Error('avg-getAllSongAccAvg failed')
-                    }
-                    let allhiger = true
-                    for (let i = 0; i < b19_list.length; ++i) {
-                        if (i >= 27 && allhiger) {
-                            break;
-                        }
-                        const x = b19_list[i];
-                        if (x.rank == 'LEGACY') continue;
-                        const accAvg = res[x.id]?.[x.rank]?.[0]
-                        if (accAvg != null && !isNaN(accAvg)) {
-                            b19_list[i].accAvg = option.avgValue ? accAvg : `Avg: ${accAvg.toFixed(4)}%`
-                            if (x.acc < accAvg) {
-                                allhiger = false
-                                b19_list[i].accKind = 'Lower'
-                            } else {
-                                b19_list[i].accKind = 'Higher'
-                            }
-                        }
-                    }
-                    if (allhiger) {
-                        const res = lookupAvgRange(snapshot?.all,
-                            { minRks: (Math.floor((com_rks - 0.05) / 0.05) + 2) * 0.05, maxRks: (Math.ceil((com_rks + 0.05) / 0.05) + 2) * 0.05 }
-                        )
-                        if (!res) {
-                            throw new Error('avg-getAllSongAccAvg-up failed')
-                        }
-                        for (let i = 0; i < b19_list.length; ++i) {
-                            const x = b19_list[i];
-                            if (x.rank == 'LEGACY') continue;
-                            const accAvg = res[x.id]?.[x.rank]?.[0]
-                            if (accAvg != null && !isNaN(accAvg)) {
-                                b19_list[i].accAvg = option.avgValue ? accAvg : `Avg: ${accAvg.toFixed(4)}%`
-                                if (x.acc < accAvg) {
-                                    allhiger = false
-                                    b19_list[i].accKind = 'Hyper'
-                                } else {
-                                    b19_list[i].accKind = 'Finished'
-                                }
-                            }
-                        }
-                    }
+                if (!option.avgType || option.avgType === "all" || option.avgType === "mixed") {
+                    applyAllAverages(b19_list, snapshot?.all, com_rks, option.avgType === "mixed", option.avgValue)
                 } else if (option.avgType === "b30") {
                     const res = lookupAvgRange(snapshot?.b30, {
                         minRks: Math.floor((com_rks - 0.05) / 0.05) * 0.05,

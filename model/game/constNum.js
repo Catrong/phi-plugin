@@ -51,7 +51,7 @@ export const USER_SETTING_META = {
     },
     b30AvgKind: {
         title: 'B30统计数据展示',
-        description: '使用/myset avgkind <序号>修改，控制 B30 均值条展示的数据，可按全部平均数、仅 B30平均数 或 百分比绝对位置。'
+        description: '使用/myset avgkind <序号>修改，控制 B30 均值条展示的数据，可选全部统计、混合显示、仅 B30、仅 Top 或隐藏。'
     },
     b30AvgColor: {
         title: 'B30均值条配色',
@@ -94,16 +94,20 @@ export const USER_SETTING_OPTIONS = {
             title: '[0]全部统计',
             description: '展示在相近rks的玩家中全部成绩的平均值统计，信息最完整。将使用全部四种颜色区分不同的相对位置关系。'
         },
+        mixed: {
+            title: '[1]全部统计（混合显示）',
+            description: '计算方法同全部统计，但是将同时展示两个不同阶段的平均值（而不是第一阶段达标后切换第二阶段）。'
+        },
         b30: {
-            title: '[1]仅 B30',
+            title: '[2]仅 B30',
             description: '展示在相近rks的玩家中只按 B30 成绩平均值统计，关注B30健康度。将使用前两个或后两个颜色，下个选项选择任意一个颜色时将同时使用与其对应的颜色'
         },
         top: {
-            title: '[2]仅 Top',
+            title: '[3]仅 Top',
             description: '展示玩家成绩在相近rks的玩家中所有成绩和仅考虑B30成绩中的排名百分比，展示格式：[Top： 全体 / B30]。将全部使用下个选项选择的颜色进行展示'
         },
         none: {
-            title: '[3]隐藏',
+            title: '[4]隐藏',
             description: '不展示B30均值相关信息，界面更简洁。'
         }
     },
