@@ -23,6 +23,7 @@ import getInfo from '../game/getInfo.js';
 
 /**
  * @typedef {Object} AnalyzeSaveHistoryResult
+ * @property {string} period 统计范围
  * @property {number} totalDays 发生过事件的总天数（score/rks/data/challenge 任一）
  * @property {number} totalUpdates 发生过事件的总“更新次数”（按时间戳去重）
  * @property {{id: string, count: string}[]} mostPlayedSongsTop3 打得最多的谱 TOP3（按曲目 id 的 score 记录条数）
@@ -148,15 +149,17 @@ function topNNumberMap(map, n) {
 
 /**
  * @param {SaveHistory} history
+ * @param {number} [year] 本地自然年
  * @returns {AnalyzeSaveHistoryResult}
  */
-export function analyzeSaveHistory(history) {
-  // console.info(history);
+export function analyzeSaveHistory(history, year) {
+  /** @param {Date} date */
+  const inPeriod = date => year === undefined || date.getFullYear() === year;
   /**
    * score 事件：按曲目+难度展开
    * @type {{id: idString, level: allLevelKind, acc: number, score: number, fc: boolean, date: Date}[]}
    */
-  const scoreEvents = [];
+  const allScores = [];
 
   const scoreHistory = history?.scoreHistory || {};
   for (const id of fCompute.objectKeys(scoreHistory)) {
@@ -164,11 +167,12 @@ export function analyzeSaveHistory(history) {
     for (const level of fCompute.objectKeys(perSong)) {
       for (const item of scoreSeriesEntries(perSong[level])) {
         if (item.acc == null || item.score == null || !item.date) continue;
-        scoreEvents.push({ id, level, acc: item.acc, score: item.score, fc: item.fc, date: item.date });
+        allScores.push({ id, level, acc: item.acc, score: item.score, fc: item.fc, date: item.date });
       }
     }
   }
-  scoreEvents.sort((a, b) => a.date.getTime() - b.date.getTime());
+  allScores.sort((a, b) => a.date.getTime() - b.date.getTime());
+  const scoreEvents = year === undefined ? allScores : allScores.filter(e => inPeriod(e.date));
 
   /**
    * rks/data/challenge 事件（用于更新次数、天数、增减统计）
@@ -191,20 +195,16 @@ export function analyzeSaveHistory(history) {
     .map((x) => /** @type {{date: Date, value: number}} */({ date: x.date, value: x.value }));
   challengeEvents.sort((a, b) => a.date.getTime() - b.date.getTime());
 
-  // 1) 一共查分有多少天（发生过任一事件的天数）
   const daySet = new Set();
-  for (const e of scoreEvents) daySet.add(dayKeyLocal(e.date));
-  for (const e of rksEvents) daySet.add(dayKeyLocal(e.date));
-  for (const e of dataEvents) daySet.add(dayKeyLocal(e.date));
-  for (const e of challengeEvents) daySet.add(dayKeyLocal(e.date));
-  const totalDays = daySet.size;
-
-  // 2) 一共更新了多少次（按时间戳去重）
   const updateSet = new Set();
-  for (const e of scoreEvents) updateSet.add(e.date.getTime());
-  for (const e of rksEvents) updateSet.add(e.date.getTime());
-  for (const e of dataEvents) updateSet.add(e.date.getTime());
-  for (const e of challengeEvents) updateSet.add(e.date.getTime());
+  for (const events of [scoreEvents, rksEvents, dataEvents, challengeEvents]) {
+    for (const { date } of events) {
+      if (!inPeriod(date)) continue;
+      daySet.add(dayKeyLocal(date));
+      updateSet.add(date.getTime());
+    }
+  }
+  const totalDays = daySet.size;
   const totalUpdates = updateSet.size;
 
   // 3) 哪张谱打的最多（按曲目 id 的 score 记录条数）
@@ -221,6 +221,7 @@ export function analyzeSaveHistory(history) {
   for (let i = 1; i < rksEvents.length; i++) {
     const prev = rksEvents[i - 1];
     const cur = rksEvents[i];
+    if (!inPeriod(cur.date)) continue;
     const delta = cur.value - prev.value;
     if (!Number.isFinite(delta) || delta === 0) continue;
     const day = dayKeyLocal(cur.date);
@@ -243,14 +244,16 @@ export function analyzeSaveHistory(history) {
   /** @type {Map<string, number>} */
   const newRecordByDay = new Map();
 
-  for (const e of scoreEvents) {
+  // 往年最佳仅作比较基准
+  for (const e of allScores) {
     const key = `${e.id}::${e.level}`;
     const best = bestByChart.get(key);
     const isNew = !best || e.score > best.bestScore || (e.score === best.bestScore && e.acc > best.bestAcc);
     if (isNew) {
+      bestByChart.set(key, { bestScore: e.score, bestAcc: e.acc });
+      if (!inPeriod(e.date)) continue;
       const day = dayKeyLocal(e.date);
       newRecordByDay.set(day, (newRecordByDay.get(day) || 0) + 1);
-      bestByChart.set(key, { bestScore: e.score, bestAcc: e.acc });
     }
   }
 
@@ -262,6 +265,7 @@ export function analyzeSaveHistory(history) {
   for (let i = 1; i < dataEvents.length; i++) {
     const prev = dataEvents[i - 1];
     const cur = dataEvents[i];
+    if (!inPeriod(cur.date)) continue;
     const delta = cur.bytes - prev.bytes;
     if (!Number.isFinite(delta) || delta === 0) continue;
     const day = dayKeyLocal(cur.date);
@@ -297,11 +301,12 @@ export function analyzeSaveHistory(history) {
   /** @type {Map<string, number>} */
   const apByDay = new Map();
 
-  for (const e of scoreEvents) {
+  for (const e of allScores) {
     if (!isAP(e.acc)) continue;
     const key = `${e.id}::${e.level}`;
     if (apAchieved.has(key)) continue;
     apAchieved.add(key);
+    if (!inPeriod(e.date)) continue;
     const day = dayKeyLocal(e.date);
     apByDay.set(day, (apByDay.get(day) || 0) + 1);
   }
@@ -351,6 +356,7 @@ export function analyzeSaveHistory(history) {
   }
 
   return {
+    period: year === undefined ? '全部历史记录' : `${year} 年`,
     totalDays,
     totalUpdates,
     mostPlayedSongsTop3,

@@ -145,7 +145,7 @@ export const menus = {
     /** 存档历史页 */
     history: () => [
         [
-            butCmd('2025history', '推分总结'),
+            butCmd('history', '推分总结'),
             butCmd('hisb30', 'B30历史'),
             butCmd('pgr', 'B30成绩')
         ]
@@ -462,6 +462,7 @@ export const userMessages = {
         finalMessage: (/** @type {{image?: unknown}} */ parts) => ({ ...parts, button: menus.userList() }),
     },
     analyze2025SaveHistory: {
+        empty: (/** @type {string} */ period) => ({ text: `暂无推分记录（统计范围：${period}）。` }),
         banned: { text: '这里被管理员禁止使用这个功能了呐QAQ！' },
         finalMessage: (/** @type {{image?: unknown}} */ parts) => ({ ...parts, button: menus.history() }),
     },

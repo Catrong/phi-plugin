@@ -11,7 +11,7 @@
   <header class="header">
     <div class="title">
       <div class="title-main">存档历史分析</div>
-      <div class="title-sub">统计范围为绑定至今</div>
+      <div class="title-sub">统计范围：{{s.period}}</div>
     </div>
 
     <div class="meta">

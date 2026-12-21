@@ -43,7 +43,7 @@ export class phiuser extends phiPluginBase {
                     fnc: 'list'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(年度总结|2025history)(.*)$`,
+                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(年度总结|(?:\\d{4})?history)\\s*$`,
                     fnc: 'analyze2025SaveHistory'
                 },
                 {
@@ -651,7 +651,12 @@ export class phiuser extends phiPluginBase {
             return true;
         }
 
-        const stats = analyzeSaveHistory(history);
+        const yearText = e.msg.match(/(\d{4})history\s*$/i)?.[1]
+        const stats = analyzeSaveHistory(history, yearText ? Number(yearText) : undefined)
+        if (!stats.totalUpdates) {
+            await sendMessage(e, userMessages.analyze2025SaveHistory.empty(stats.period), { at: true })
+            return true
+        }
 
         sendMessage(e, userMessages.analyze2025SaveHistory.finalMessage({ image: await picmodle.analyzeSaveHistory(e, {
                 stats,
