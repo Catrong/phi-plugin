@@ -1,7 +1,7 @@
 {
   "source": "phi-data",
   "target": "phi-plugin",
-  "version": "d7bec8455c8f34cc896748870fe5e993c0f2bad9e0de639c0dece75cd29e4237",
+  "version": "282b197fb897784207e272699931ac50e2438aaef1c5489afe13b77e43d566a3",
   "files": {
     "DLC/arc.json": "60a23c00a8806662b4e4beb4d6db0c168e11d971a958f6a3780a9a28b1d3906e",
     "DLC/chunithm.json": "3b831c698965ee8141dd213ed5e7e1fce940c944ab44e3b800633b7fabc20aac",
@@ -13,6 +13,7 @@
     "DLC/rizline.json": "293ae8a27f6cd4ca672e70b109407b3838a61a0640f61014030732787ad07df9",
     "DLC/rotaeno.json": "89fa69ba568066cbe0bbaa9a27784538538faf3b7bf347743b73097ccc6945fe",
     "DLC/ryceam.json": "646c3c7a7a0ff0f3b3b80e63f722f39113b90640054f349148f0c6b1f8247097",
+    "avatar.txt": "ea7f97573e99c8948f73037a4a64cab95eb8057d28ac1a4ba8feea349233914f",
     "chaplist.yaml": "60eac51dc93055307b5fb0e77b025b2cbff274520372df28a22d09445574126f",
     "chapters.json": "b32fc39a6aaa1d6010001f28a30caa6fef8d213370c98d9d0f9dd1f2a605edd3",
     "charters.json": "556514d6f250a09c611ad21e133225a2129545d819f3cb25a88f2ae70b07fe1b",
@@ -148,6 +149,7 @@
     "oldInfo/99/info.json": "0098ea274974d7bac071661a988f200edd001d87de746e6e02b694b8e533f9d2",
     "oldNotesInfo.json": "23860c48382160681f80bb2edc37609064deaa59db13e0550701462bee239d9f",
     "songVersion.csv": "fe8e798111fd53fe2e79f895d6de7db94e971a8379869b68138c22b90d8608d7",
-    "spinfo.json": "ac9758f2ff58bc7e79689cd1759146735ae774916e0605f94adc19fc6d174180"
+    "spinfo.json": "ac9758f2ff58bc7e79689cd1759146735ae774916e0605f94adc19fc6d174180",
+    "taptap-updates.json": "5562a763eb009a980d42e87fe4dd5e9dafb43883cfc6d3af611ac19cd943e2ef"
   }
 }
