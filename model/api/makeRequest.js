@@ -530,6 +530,7 @@ export default class makeRequest {
      * @returns {Promise<{
      *  ok: true, serverTime: string, nextSyncAfterSeconds: number,
      *  reporting: {renderPressure: boolean},
+     *  chartTagSnapshot?: import('../game/tagAnalysis/chartTagSnapshot.js').TagManifest,
      *  avgAccSnapshot?: import('./avgSnapshot.js').Manifest,
      *  themePolicy?: {mode:'blacklist'|'whitelist', entries:string[]},
      *  unbindRequests?: {bindingId:string,platform:string,platformId:string,reason:string,requestedAt:string}[],

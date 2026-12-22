@@ -11,13 +11,13 @@ import getPic from '../model/render/getPic.js';
 import getBanGroup from '../model/user/getBanGroup.js';
 import makeRequest from '../model/api/makeRequest.js';
 import { buildB30AnalysisView } from '../model/game/b30AnalysisView.js';
-import { buildGameRecordPayload } from '../model/api/gameRecordPayload.js';
+import { analyzeChartTags } from '../model/api/chartTagSnapshot.js';
 import phiPluginBase from '../components/baseClass.js';
 import logger from '../components/Logger.js';
 import LevelRecordInfo from '../model/game/LevelRecordInfo.js';
 import SongsInfo from '../model/game/SongsInfo.js';
 import Version from '../components/Version.js';
-import { canUseApi } from '../model/user/apiPermission.js';
+import { canUseApi, isApiCapabilityConfigured } from '../model/user/apiPermission.js';
 import { UserCredentials } from '../model/user/userCredentials.js';
 import {
     buildRksHistogram,
@@ -95,19 +95,16 @@ export class phib19 extends phiPluginBase {
             await sendMessage(e, b19Messages.banned, { at: true })
             return false
         }
-        if (!await canUseApi(e, 'scoreStatistics')) {
+        if (!isApiCapabilityConfigured('scoreStatistics')) {
             await sendMessage(e, { text: '谱面分析需要启用成绩统计 API。' }, { at: true })
             return true
         }
         const { save } = await send.getsave_result(e) || {}
         if (!save) return true
         try {
-            const { com_rks } = await save.getB19(e, 33, { avgType: 'none', color: 'blue' })
-            const response = await makeRequest.getB30TagAnalysis(
-                { gameRecord: buildGameRecordPayload(save.gameRecord) }, { event: e },
-            )
-            if (!response) throw new Error('分析 API 未返回数据')
-            const analysis = buildB30AnalysisView(response, com_rks, (songId, rank) => {
+            const pool = save.getPool()
+            const response = await analyzeChartTags(pool)
+            const analysis = buildB30AnalysisView(response, pool.total, (songId, rank) => {
                 const id = getInfo.idList.find(id => id === songId)
                 if (!id || !getInfo.info(id)?.chart[rank]) throw new Error(`本地缺少谱面资源：${songId} ${rank}`)
                 return getInfo.getill(id, 'blur', rank)
@@ -206,24 +203,21 @@ export class phib19 extends phiPluginBase {
         if (plugin_data.showB30Analysis !== false && nnum == 33) {
             const records = getB30AnalysisRecords(save_b19)
             const histogram = buildRksHistogram(records)
-            const apiEnabled = await canUseApi(e, 'scoreStatistics')
+            const apiEnabled = isApiCapabilityConfigured('scoreStatistics')
             let tagAnalysis = null
             if (apiEnabled && records.length) {
-                tagAnalysis = askOtherId
-                    ? await makeRequest.getB30TagAnalysis(
-                        { api_user_id: /** @type {apiUserId} */ (askOtherId[1]) },
-                        { event: e },
-                    )
-                    : await makeRequest.getB30TagAnalysis(
-                        { gameRecord: buildGameRecordPayload(save.gameRecord) },
-                        { event: e },
-                    )
+                try {
+                    tagAnalysis = await analyzeChartTags(save.getPool())
+                } catch (error) {
+                    logger.warn('[phi-plugin] B30 标签分析失败', error)
+                    await sendMessage(e, { text: `谱面分析失败：${error instanceof Error ? error.message : String(error)}` }, { at: true })
+                }
             }
             b30Analysis = {
                 histogram,
                 tagAnalysis,
-                showTags: apiEnabled,
-                histogramWide: !apiEnabled,
+                showTags: Boolean(tagAnalysis),
+                histogramWide: !tagAnalysis,
             }
         }
 
