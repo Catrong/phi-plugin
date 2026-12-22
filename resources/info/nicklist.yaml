@@ -157,6 +157,7 @@ DESTRUCTION321.Normal1zervsBrokenNerdz:
   - d321
   - 幽蓝边界
   - 毁灭321
+  - 毁灭倒计时
   - 毁灭
   - DESTRUCTION
 TECHNOPOLIS2085.PRASTIKDANCEFLOOR:
@@ -172,6 +173,7 @@ Glaciaxion.SunsetRay:
   - 梦启地
   - 梦开始的地方
   - 骷髅堆
+  - 冰骷髅
   - 冰封
   - Glacier
 尊師TheGuru.rider:
@@ -236,6 +238,7 @@ Cipher20.TetrajectoryfeatCtymax:
   - Cipher
   - 密码
   - 密码病毒
+  - 病毒
   - 乱码
 混乱Confusion.OnlyMyBlackScore:
   - 混乱
@@ -275,6 +278,7 @@ PixelRebelz.Normal1zer:
 Cereris.SunsetRayNceS:
   - 谷神星
   - 科目二
+  - 科二
   - 老司机
   - CARRY YOU FLY
 NonMelodicRagezMUGEdit.Normal1zer:
@@ -304,6 +308,7 @@ ClassMemories.AntistarfeatCtymax:
   - CM
 SURREALISM.Itsuki:
   - 超现实主义
+  - 超现实
   - SURREALISM
   - 楼梯
   - 阶梯
@@ -325,6 +330,7 @@ NYA.FLuoRiTe姜米條:
   - 黑巧夹心鱼
   - NYA
   - 猫娘沙发
+  - 沙发猫
 JunXionBetweenLifeAndDeathVIPMix.1N6Fs:
   - jblad
   - 俊雄半死不活
@@ -359,9 +365,11 @@ microwav.dandeless:
   - 微波炉
   - 微波
 望影の方舟Six.SeURa:
+  - 黄方舟
   - six
   - 方舟
-  - 守望方舟六号
+  - 方舟six
+  - 方舟六
   - 望影
   - 望影方舟
 Igallta.SeURa:
@@ -385,6 +393,7 @@ ClockParadox.WyvernP:
 Chronologika.Hundotte:
   - 时序
   - 编年史
+  - 管道钟
   - 鸟嘴人
   - 乌鸦嘴
 ChronosCollapseLaCampanella.SunsetRay:
@@ -794,6 +803,7 @@ Luminescence.米虾Fomiki初云CLoudie:
   - 烟火
   - 冷光ce
   - 冷光鸠
+  - 烟花鸠
 Protoflicker.Silentroom:
   - 点划
   - pf
@@ -943,9 +953,11 @@ DistortedFate.Sakuzyo:
   - 削除
   - 消除
   - 天鸠食月
+  - 九鸟吃水晶
   - 扭曲的命运
   - 拧巴的命
   - 扭曲命运
+  - 逆位命运
   - 命轨错驳
   - 第八章里魔王
   - 骨折鸠
@@ -1875,8 +1887,8 @@ Shelter.MeatyRabbitNceS:
   - 烟花
   - 新年
 Ark.kanoryo:
-  - 诺亚方舟
   - 蓝方舟
+  - 诺亚方舟
   - 氩钾
   - Ark
   - ark15
@@ -2483,6 +2495,7 @@ AboutTheUniverse.SOTUIMIssionary:
   - ATU
   - abo
   - 关于宇宙
+  - 论宇宙
   - 穹顶之上
   - 宇宙之上
   - 宇宙
@@ -2513,6 +2526,7 @@ Cryogenic.CamelliaftPetraGurin:
   - 低温学
   - 极低温
   - 低温症
+  - 极寒
   - if公交车
   - 绝对零度
 Evanescent.LeaF:
@@ -2680,14 +2694,15 @@ STARGAZERS.proxime:
   - 观宇之歌
   - 代表魔法消灭你
 NeverSayGoodbye.黒魔:
-  - NSG\
+  - NSG
+  - nsgb
   - 永不言别
   - 从不说再见
   - 永不说再见
   - 黑魔
 PierrotFixer.ルゼ:
-  - PF
   - fixer
+  - PF
   - 小丑
   - 小丑拉大锯
   - 修理鹦鹉
