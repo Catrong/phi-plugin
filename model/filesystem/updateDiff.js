@@ -50,7 +50,7 @@ function category(path) {
     if (/^(docs|tests|[.]github)[/]/.test(path) || /^(README[^/]*|LICENSE[^/]*|CHANGELOG[.]md)$/i.test(path)) return '文档或测试'
     if (path === 'resources/info/.phi-data.json') return '版本清单'
     if (path.startsWith('resources/info/') && /[.](csv|json|ya?ml|txt)$/i.test(path)) return '曲库'
-    if (path.startsWith('resources/') && /[.](html|css|png|jpe?g|webp|gif|svg|woff2?|ttf|otf)$/i.test(path)) return '静态资源'
+    if (path.startsWith('resources/') && /[.](html|css|png|jpe?g|webp|gif|svg|woff2?|ttf|otf|art)$/i.test(path)) return '静态资源'
     if (path.startsWith('config/')) return '配置'
     if (/[.](mjs|cjs|js|ts)$/i.test(path)) return '业务代码'
     return '其他文件'
