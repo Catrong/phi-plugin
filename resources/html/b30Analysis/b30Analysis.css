@@ -326,23 +326,23 @@
 }
 .caption-reading {
   left: 50%;
-  top: calc(1 * var(--step));
+  top: calc(2 * var(--step));
 }
 .caption-multifinger {
-  left: calc(10 * var(--side));
+  left: calc(13 * var(--side));
   top: calc(8 * var(--step));
 }
 .caption-stamina {
-  right: calc(10 * var(--side));
+  right: calc(13 * var(--side));
   top: calc(8 * var(--step));
   transform: translateX(50%);
 }
 .caption-precision {
-  left: calc(18 * var(--side));
+  left: calc(20 * var(--side));
   top: calc(20 * var(--step));
 }
 .caption-pattern {
-  left: calc(38 * var(--side));
+  left: calc(40 * var(--side));
   top: calc(20 * var(--step));
 }
 .radar-note {
