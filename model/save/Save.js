@@ -662,11 +662,9 @@ export default class Save {
             for (let lv of [0, 1, 2, 3]) {
                 const chart = info.chart[Level[lv]]
                 if (!chart || !Number(chart.difficulty)) continue
-                if (record.length <= lv || record[lv] === undefined) continue
+                if (record[lv] == null) continue
 
                 ++stats[lv].unlock
-
-                if (record[lv] === null) continue
 
                 if (record[lv].score >= 700000) {
                     ++stats[lv].cleared
@@ -680,7 +678,6 @@ export default class Save {
 
 
                 stats[lv].real_score += record[lv].score
-                stats[lv].tot_score += 1000000
 
                 stats[lv].highest = Math.max(record[lv].rks, stats[lv].highest)
                 stats[lv].lowest = Math.min(record[lv].rks, stats[lv].lowest)
@@ -688,7 +685,11 @@ export default class Save {
         }
 
         for (let lv of [0, 1, 2, 3]) {
-            stats[lv].Rating = fCompute.rate(stats[lv].real_score, stats[lv].fc == stats[lv].unlock, stats[lv].tot_score)
+            const stat = stats[lv]
+            stat.tot_score = stat.tot * 1000000
+            stat.Rating = stat.unlock === 0
+                ? 'NEW'
+                : fCompute.rate(stat.real_score, stat.fc === stat.tot, stat.tot_score)
             if (stats[lv].lowest == 18) {
                 stats[lv].lowest = 0
             }

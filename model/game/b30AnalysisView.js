@@ -101,6 +101,7 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
     if (data.valueUnit !== 'rks') throw new Error('analysis 指令需要第二版分析 API，请将 b30AnalysisVersion 设为 v2')
     const minimumSamples = count(data.minimumTagSamples)
     if (!minimumSamples) throw new Error('分析 API 最小样本数无效')
+    const totalVotes = count(data.totalVotes)
     const insufficient = boolean(data.insufficient)
     const categories = array(data.categories).map(value => {
         const item = object(value)
@@ -156,6 +157,6 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
     const upperGrowth = Math.max(0, panels[0].height - 340)
     const middleGrowth = Math.max(0, panels[1].height - 455, panels[4].height - 455)
     const bottomGrowth = Math.max(0, panels[2].height - 320, panels[3].height - 320)
-    return { panels, radar, insufficient, complete: panels.every(panel => panel.rks !== null),
+    return { panels, radar, totalVotes, insufficient, complete: panels.every(panel => panel.rks !== null),
         upperGrowth, middleGrowth, analysisHeight: 1270 + upperGrowth + middleGrowth + bottomGrowth }
 }

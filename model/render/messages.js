@@ -110,7 +110,7 @@ export const menus = {
     ],
     /** b30页通用入口 */
     b19: () => [
-        [butCmd('pgr', 'B30成绩')],
+        [butCmd('pgr', 'B30成绩'), butCmd('analysis', '标签分析')],
         [
             butCmd('p30', 'P30成绩'),
             butCmd('x30', 'X30成绩'),

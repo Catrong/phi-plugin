@@ -11,7 +11,7 @@ function tag(name, samples, weight, ceiling = 16) {
 }
 /** @param {ReturnType<typeof tag>[]} tags */
 function response(tags) {
-    return { valueUnit: 'rks', minimumTagSamples: 3, insufficient: false,
+    return { valueUnit: 'rks', minimumTagSamples: 3, totalVotes: 12486, insufficient: false,
         categories: [{ name: '读谱', rks: 15, hasVotes: tags.some(t => t.sampleCount >= 3 && t.ceiling >= 14.5) }],
         tagGroups: [{ name: '读谱', tags }],
         radar: { grids: ['100,78.3 113.1,87.8 108.1,103.1 91.9,103.1 86.9,87.8'],
@@ -20,6 +20,14 @@ function response(tags) {
             categories: ['读谱', '硬抗', '拆谱', '定位', '多指'].map(name => ({ name })) } }
 }
 const image = () => 'test.png'
+
+test('总票数沿用接口统计，零票有效，缺失或非整数不参与渲染', () => {
+    const data = response([])
+    assert.equal(buildB30AnalysisView({ ...data, totalVotes: 0 }, 15, image).totalVotes, 0)
+    for (const totalVotes of [undefined, -1, 1.5, '34']) {
+        assert.throws(() => buildB30AnalysisView({ ...data, totalVotes }, 15, image), /数值无效|数量无效/)
+    }
+})
 
 test('有效词条按维度权重排序，前三项展示最高贡献谱面', () => {
     const data = response([tag('少样本', 2, 20), tag('定数不足', 10, 10, 14.49), tag('甲', 10, 5), tag('乙', 8, 8), tag('丙', 6, 6), tag('丁', 3, 3, 14.5)])
@@ -69,6 +77,7 @@ test('模板编译成功，转义名称、不渲染无效数值和谱面推荐',
     const html = template.compile(source)({ analysis, _res_path: '/resources/', sys: { scale: '' }, Date: '2026/11/11',
         gameuser: { avatar: 'avatar', PlayerId: '<img src=x>', rks: 15, ChallengeMode: 5, ChallengeModeRank: 4 } })
     assert.ok(html.includes('&#60;img src=x&#62;'))
+    assert.ok(html.includes('<b>12,486</b> 票'))
     assert.ok(html.includes('&#60;script&#62;bad&#60;/script&#62;'))
     assert.ok(!html.includes('谱面推荐'))
     assert.ok(!html.includes('随机'))
