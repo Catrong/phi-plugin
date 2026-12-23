@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import axios from 'axios'
+import SaveManager from '../lib/SaveManager.js'
 import Config from '../components/Config.js'
 import { BotApiAuth } from '../model/api/botApiAuth.js'
 import {
@@ -145,4 +149,36 @@ test('a missing Bot identity is registered on reconnect and concurrent recovery 
     } finally {
         Config.getUserCfg = originalGetUserCfg
     }
+})
+
+test('认证和存档请求拒绝重定向，不转发凭据', async t => {
+    let forwarded = 0
+    const server = createServer((req, res) => {
+        if (req.url === '/target') {
+            forwarded++
+            res.writeHead(403).end()
+            return
+        }
+        res.writeHead(307, { Location: '/target' }).end()
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => { server.close() })
+    const address = server.address()
+    assert.ok(address && typeof address === 'object')
+    const interceptor = axios.interceptors.request.use(config => {
+        config.url = 'http://127.0.0.1:' + address.port + '/start'
+        config.proxy = false
+        return config
+    })
+    t.after(() => axios.interceptors.request.eject(interceptor))
+
+    const auth = new BotApiAuth()
+    const identity = { clientId: 'test', secret: 'test', secretVersion: 1 }
+    await assert.rejects(auth.register(), { status: 307 })
+    await assert.rejects(auth.signedRequest('/bot-clients/self', undefined, 'GET', identity), { status: 307 })
+    const saves = new SaveManager(false)
+    await assert.rejects(saves.getPlayerInfo('test'), { status: 307 })
+    await assert.rejects(saves.saveArray('test', 'test'), { status: 307 })
+    assert.equal(forwarded, 0)
 })

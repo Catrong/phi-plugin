@@ -72,7 +72,7 @@ class Puppeteer extends Renderer {
         /** @type {any} */
         this.config = {
             userDataDir: path.resolve(tempPath, "puppeteer", browserId),
-            headless: config.headless || "new",
+            headless: config.headless ?? true,
             args: config.args || ["--disable-gpu", "--disable-setuid-sandbox", "--no-sandbox", "--no-zygote"],
             handleSIGINT: false,
             handleSIGTERM: false,
@@ -112,8 +112,8 @@ class Puppeteer extends Renderer {
         const launched = await puppeteer.launch(this.config).catch(async (/** @type {any} */ err) => {
             const errMsg = String(err)
             logger.error(err)
-            if (errMsg.includes("Could not find Chromium")) {
-                logger.error("没有正确安装 Chromium，可以尝试执行安装命令：node node_modules/puppeteer/install.js")
+            if (errMsg.includes("Could not find Chromium") || errMsg.includes("Could not find Chrome")) {
+                logger.error("没有正确安装 Chromium，可以尝试执行安装命令：pnpm exec puppeteer browsers install chrome")
             } else if (errMsg.includes("cannot open shared object file")) {
                 logger.error("没有正确安装 Chromium 运行库")
             } else if (errMsg.includes(this.config.userDataDir)) {
@@ -137,7 +137,7 @@ class Puppeteer extends Renderer {
 
         this.browser = browser
         this.browserPid = browser.process()?.pid
-        logger.info(`[phi-plugin] puppeteer Chromium(${this.browserId}) 启动成功 ${browser.wsEndpoint()}`)
+        logger.info(`[phi-plugin] puppeteer Chromium(${this.browserId}) 启动成功`)
 
         browser.once("disconnected", () => this.onDisconnected(browser))
         this.resetIdleTimer()

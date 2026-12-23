@@ -120,7 +120,7 @@ function addRendererDependencies(host, renderer, coreMeta) {
     if (renderer !== 'puppeteer') packages['@pixel.js/shotium'] = coreMeta.peerDependencies?.['@pixel.js/shotium'] || '^0.12.2'
     if (renderer !== 'shotium') {
         packages['koishi-plugin-puppeteer'] = '^3.9.0'
-        packages.puppeteer = coreMeta.peerDependencies?.puppeteer || coreMeta.dependencies?.puppeteer || '^24.16.2'
+        packages.puppeteer = coreMeta.peerDependencies?.puppeteer || coreMeta.dependencies?.puppeteer || '^26.3.0'
     }
     let changed = false
     for (const [name, version] of Object.entries(packages)) {

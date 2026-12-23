@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import vm from 'node:vm'
 import art from 'art-template'
@@ -124,21 +123,6 @@ test('密集定数图保留全部节点并把版本标签错开放置，两端�
         assert.ok(Number(yLabels[index][1]) - Number(yLabels[index - 1][1]) >= Number(yLabels[index][2]) + 4)
     }
     assert.doesNotMatch(result, /font-size="11"/)
-})
-
-test('普通页面、定数图和完整雷达图均不加载 ECharts', () => {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
-        import { createRequire } from 'node:module';
-        const require = createRequire(import.meta.url);
-        const charts = (await import('./model/render/staticCharts.js')).default;
-        charts.difficulty([]);
-        charts.radar([]);
-        charts.radar([{ name: '单标签', value: 1 }]);
-        if (require.cache[require.resolve('echarts/dist/echarts.min.js')]) process.exit(1);
-        charts.radar([{ name: '一', value: 1 }, { name: '二', value: 2 }, { name: '三', value: 3 }]);
-        if (Object.keys(require.cache).some(file => file.replaceAll(String.fromCharCode(92), '/').includes('/echarts/'))) process.exit(2);
-    `], { cwd: path.resolve(import.meta.dirname, '..'), encoding: 'utf8' })
-    assert.equal(result.status, 0, result.stderr)
 })
 
 test('静态标签雷达图在 Node 端生成且不包含可执行标签', () => {
@@ -283,17 +267,17 @@ test('密集雷达保留所有轴和标签，自动调整字号且不越过画�
     }
 })
 
-test('图表模板在服务器生成图表，只有旧谱面信息页保留 Puppeteer 脚本', () => {
+test('两种渲染模式均直接输出谱面标签雷达图', () => {
     const difficulty = render('difficultyHistory', true)
     assert.match(difficulty, /<polyline /)
     assert.doesNotMatch(difficulty, /const sampleLines|drawDifficultyChart\("difficultyChart"/)
     assert.match(render('difficultyHistory', false), /drawDifficultyChart\("difficultyChart"/)
-    const chartInfo = render('chartInfo', true)
-    assert.match(chartInfo, /aria-label="谱面标签雷达图"/)
-    assert.doesNotMatch(chartInfo, /echarts\.js|echarts\.init/)
-    assert.match(render('chartInfo', false), /echarts\.init/)
-
     for (const renderNoJs of [true, false]) {
+        const chartInfo = render('chartInfo', renderNoJs)
+        assert.match(chartInfo, /aria-label="谱面标签雷达图"/)
+        assert.match(chartInfo, /class="phi-chart-radar-label"[^>]*>读谱<\/text>/)
+        assert.doesNotMatch(chartInfo, /<script\b/i)
+
         const chartImg = render('chartImg', renderNoJs)
         assert.match(chartImg, /aria-label="谱面标签雷达图"/)
         assert.match(chartImg, /class="tag-category-name">读谱</)
@@ -302,7 +286,7 @@ test('图表模板在服务器生成图表，只有旧谱面信息页保留 Pupp
         assert.match(chartImg, /class="phi-chart-radar-label"[^>]*>拆谱<\/text>/)
         assert.match(chartImg, /差速\(8\)/)
         assert.match(chartImg, /楼梯\(10\)/)
-        assert.doesNotMatch(chartImg, /echarts\.js|echarts\.init/)
+        assert.doesNotMatch(chartImg, /<script[^>]+src=[^>]*chartImg\//i)
     }
 })
 

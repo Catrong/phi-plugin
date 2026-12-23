@@ -31,6 +31,8 @@ Use `/phihelp` after installation to view detailed commands.
 
 ### Installation
 
+The Puppeteer renderer requires Node.js 22.12.0+ and `puppeteer@^26.3.0`. The Koishi installer preserves existing host dependencies. If Puppeteer is missing or outdated, install or upgrade it in the host project with its package manager (e.g. `pnpm add puppeteer@^26.3.0`). Shotium alone does not require Puppeteer.
+
 Run the following commands in your Yunzai directory:
 
 > Using GitHub

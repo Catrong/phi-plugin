@@ -1,9 +1,5 @@
 <head>
     <link rel="stylesheet" href="{{_res_path}}html/chartInfo/chartInfo.css" type="text/css" />
-    {{if !renderNoJs}}
-    <script src="{{_res_path}}html/chartInfo/echarts.js"></script>
-    <script src="{{_res_path}}html/chartInfo/echarts-wordcloud.min.js"></script>
-    {{/if}}
 </head>
 
 <body>
@@ -106,15 +102,13 @@
                     </div>
                     <div class="words-box">
                         <div class="content-title">
-                            <p>Word Cloud</p>
+                            <p>Chart Tags</p>
                         </div>
                         <div class="box-tip">
                             <p>{{tip}}</p>
                         </div>
                         <div class="words" id="words">
-                            {{if renderNoJs}}
                             {{@ staticCharts.radar(words, undefined, { width: 1000, height: 270, fontSize: 18 })}}
-                            {{/if}}
                         </div>
                     </div>
                     <div class="notes-bar">
@@ -159,72 +153,4 @@
             <p>{{Version.ver}}</p>
         </div>
     </div>
-    {{if !renderNoJs}}
-    <script>
-        var chart = echarts.init(document.getElementById("words"));
-        
-        // 准备雷达图数据
-        var indicators = [];
-        var values = [];
-        {{each words e}}
-        indicators.push({name: '{{e.name}}', max: {{e.value}} * 1.2});
-        values.push({{e.value}});
-        {{/each}}
-        
-        chart.setOption({
-            radar: {
-                indicator: indicators,
-                shape: 'polygon',
-                splitNumber: 5,
-                name: {
-                    textStyle: {
-                        color: '#fff',
-                        fontFamily: 'phi',
-                        fontSize: 14
-                    }
-                },
-                splitLine: {
-                    lineStyle: {
-                        color: 'rgba(255, 255, 255, 0.3)'
-                    }
-                },
-                splitArea: {
-                    show: true,
-                    areaStyle: {
-                        color: [
-                            'rgba(255, 255, 255, 0.05)',
-                            'rgba(255, 255, 255, 0.1)'
-                        ]
-                    }
-                },
-                axisLine: {
-                    lineStyle: {
-                        color: 'rgba(255, 255, 255, 0.5)'
-                    }
-                }
-            },
-            series: [
-                {
-                    type: 'radar',
-                    data: [
-                        {
-                            value: values,
-                            name: 'Data',
-                            lineStyle: {
-                                color: 'rgba(100, 200, 255, 0.8)',
-                                width: 2
-                            },
-                            areaStyle: {
-                                color: 'rgba(100, 200, 255, 0.3)'
-                            },
-                            itemStyle: {
-                                color: 'rgba(100, 200, 255, 1)'
-                            }
-                        }
-                    ]
-                }
-            ]
-        });
-    </script>
-    {{/if}}
 </body>

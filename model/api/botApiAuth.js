@@ -124,6 +124,7 @@ export class BotApiAuth {
             }), {
                 headers: { 'Content-Type': 'application/json' },
                 timeout: TIMEOUT,
+                maxRedirects: 0,
                 validateStatus: () => true,
             });
         } catch (error) {
@@ -203,6 +204,7 @@ export class BotApiAuth {
                 headers,
                 data: upperMethod === 'GET' ? undefined : rawBody,
                 timeout: requestOptions.timeout ?? TIMEOUT,
+                maxRedirects: 0,
                 validateStatus: () => true,
             });
         } catch (error) {

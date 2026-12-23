@@ -65,7 +65,7 @@ test('first install clones, links, verifies and registers; rerunning preserves s
         assert.deepEqual(parsed.plugins.puppeteer, {})
         assert.deepEqual(parsed.plugins['database-sqlite'], {})
         const host = JSON.parse(fs.readFileSync(path.join(env.root, 'package.json'), 'utf8'))
-        assert.equal(host.dependencies.puppeteer, '^24.16.2')
+        assert.equal(host.dependencies.puppeteer, '^26.3.0')
         assert.equal(host.dependencies['koishi-plugin-puppeteer'], '^3.9.0')
         assert.equal(Object.hasOwn(host.dependencies, '@pixel.js/shotium'), false)
         const wrapper = JSON.parse(fs.readFileSync(path.join(env.wrapper, 'package.json'), 'utf8'))
@@ -230,7 +230,7 @@ test('the plugin declares both renderer SDKs as optional peers', () => {
     const manifest = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     assert.equal(Object.hasOwn(manifest.dependencies, 'puppeteer'), false)
     assert.equal(Object.hasOwn(manifest.dependencies, '@pixel.js/shotium'), false)
-    assert.equal(manifest.peerDependencies.puppeteer, '^24.16.2')
+    assert.equal(manifest.peerDependencies.puppeteer, '^26.3.0')
     assert.equal(manifest.peerDependencies['@pixel.js/shotium'], '^0.12.2')
     assert.equal(manifest.peerDependenciesMeta.puppeteer.optional, true)
     assert.equal(manifest.peerDependenciesMeta['@pixel.js/shotium'].optional, true)
@@ -318,7 +318,7 @@ test('real npm installation links the wrapper and preserves the core manifest', 
     try {
         env.dependencies.run('git', ['clone'])
         const host = { name: 'koishi-app', private: true, dependencies: /** @type {Record<string, string>} */ ({}) }
-        for (const [name, version] of [['koishi', '4.18.11'], ['koishi-plugin-puppeteer', '3.9.0'], ['puppeteer', '24.16.2']]) {
+        for (const [name, version] of [['koishi', '4.18.11'], ['koishi-plugin-puppeteer', '3.9.0'], ['puppeteer', '26.3.0']]) {
             const dir = path.join(env.root, 'fixtures', name)
             fs.mkdirSync(dir, { recursive: true })
             fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version }))
@@ -349,7 +349,7 @@ test('real pnpm Shotium installation leaves unused renderer peers out of core an
         fs.writeFileSync(path.join(env.root, 'package.json'), JSON.stringify(host))
         const coreManifest = JSON.stringify({
             ...JSON.parse(env.coreManifest),
-            peerDependencies: { '@pixel.js/shotium': '^0.12.2', puppeteer: '^24.16.2' },
+            peerDependencies: { '@pixel.js/shotium': '^0.12.2', puppeteer: '^26.3.0' },
             peerDependenciesMeta: { '@pixel.js/shotium': { optional: true }, puppeteer: { optional: true } },
         })
         fs.writeFileSync(path.join(env.core, 'package.json'), coreManifest)

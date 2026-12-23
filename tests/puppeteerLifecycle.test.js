@@ -11,7 +11,6 @@ function browserDouble(pid = 321) {
     const browser = new EventEmitter()
     const child = { pid, exitCode: null, signalCode: null }
     browser.process = () => child
-    browser.wsEndpoint = () => 'test://browser'
     browser.close = async () => { child.exitCode = 0; browser.emit('disconnected') }
     return browser
 }
@@ -36,6 +35,7 @@ test('disconnect cleanup blocks concurrent relaunch until the old browser exits'
     finishClose()
     assert.equal(await first, next)
     assert.equal(await second, next)
+    assert.equal(launch.mock.calls[0].arguments[0].headless, true)
     assert.equal(launch.mock.callCount(), 1)
     await renderer.shutdown()
 })

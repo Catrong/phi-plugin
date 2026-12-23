@@ -71,7 +71,7 @@ pnpm install -P
 > pnpm config set registry https://registry.npmmirror.com
 >```
 
-渲染器 SDK 现为按需提供的可选依赖。默认 Puppeteer 通常直接使用 Yunzai 宿主安装的 `puppeteer`（兼容 24.x）；若提示缺少该包，请在宿主根目录执行 `pnpm add puppeteer@^24.16.2`。选择 Shotium 时复用宿主服务，无需在本插件另装 Shotium SDK。
+渲染器 SDK 现为按需提供的可选依赖。默认 Puppeteer 通常直接使用 Yunzai 宿主安装的 `puppeteer`（需 26.3.0 及以上的 26.x 版本和 Node.js 22.12.0+）；若缺少该包或版本过旧，请在宿主根目录执行 `pnpm add puppeteer@^26.3.0`。选择 Shotium 时复用宿主服务，无需在本插件另装 Shotium SDK。
 
 模板维护者可参考 [Shotium 文字适配规则](docs/pvis.md)：在 `.art` 开头声明 `pvis`，正文保留 `name="pvis"`，由渲染入口统一补上字号。
 
@@ -112,7 +112,7 @@ node ./external/phi-plugin/scripts/install-koishi.cjs --renderer puppeteer
 
 请在控制台启用一个 `database` 服务。`--renderer` 省略时保留已有 phi-plugin 实例的 `renderer`，首次安装默认 `puppeteer`。选择 `shotium` 只安装 `@pixel.js/shotium` SDK，使用本插件管理的原生渲染器，无需 Puppeteer 服务或 Chrome。SDK 需要 Node.js 18+，由包管理器按系统与架构安装原生包，请保留 optionalDependencies。
 
-选择 `puppeteer` 会按需补齐 Puppeteer SDK、Koishi Puppeteer 服务依赖与配置；选择 `auto` 会准备两种后端，并补齐 Puppeteer 作为未检测到宿主 Shotium 时的后备。两者均保留已有服务、浏览器路径和禁用状态。安装过程跳过浏览器下载，请通过 Koishi Puppeteer 服务配置可用的 Chrome / Chromium 路径。Shotium 为可选 SDK，Puppeteer 服务为可选注入，未安装或启用所选后端时会明确提示缺少依赖。
+选择 `puppeteer` 会按需补齐 Puppeteer SDK、Koishi Puppeteer 服务依赖与配置；选择 `auto` 会准备两种后端，并补齐 Puppeteer 作为未检测到宿主 Shotium 时的后备。两者均需 Node.js 22.12.0+，保留已有服务、浏览器路径和禁用状态。安装器不会覆盖宿主已有的 Puppeteer 版本，请用宿主的包管理器手动升级至 `puppeteer@^26.3.0`。安装过程跳过浏览器下载，请通过 Koishi Puppeteer 服务配置可用的 Chrome / Chromium 路径。Shotium 为可选 SDK，Puppeteer 服务为可选注入，未安装或启用所选后端时会明确提示缺少依赖。
 
 以后在 Koishi 设置的“渲染设置”中选择渲染器，也可修改 `koishi.yml` 对应 phi-plugin 实例的 `renderer`。保存后原位切换渲染器及并发、超时、质量设置，无需重载插件或重启宿主；旧请求继续完成，后续请求使用新后端。缺少所选服务或 SDK 时拒绝此次切换并保留当前后端。切换到尚未安装的后端前，可重新执行安装器选择该后端；安装器会保留之前已安装的另一后端，方便后续切换。
 
