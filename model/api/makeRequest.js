@@ -838,16 +838,12 @@ export default class makeRequest {
     }
 
     /**
-     * 批量获取谱面标签信息，按曲目和难度分别返回。
-     * @param {{data: {song_id: idString, rank?: levelKind[]}[], total?: boolean}} params
-    * @returns {Promise<{
-    *  data: Record<idString, Record<levelKind, chartsTagVoteCountMap>>,
-     *  normalized: Record<idString, Record<levelKind, chartsTagVoteCountMap>>,
-     *  support: Record<idString, Record<levelKind, chartsTagVoteCountMap>>,
-     *  ballotCounts: Record<idString, Record<levelKind, number>>,
-    *  primary: Record<idString, Record<levelKind, chartsTagVoteCountMap>>,
-     *  secondary: Record<idString, Record<levelKind, chartsTagVoteCountMap>>,
-     *  tree: Record<idString, Record<levelKind, ChartTagTreeNode[]>>
+     * 批量获取谱面标签快照，与 Bot 标签快照同格式。
+     * @param {{data?: {song_id: idString, rank?: levelKind[]}[]}} params
+     * @returns {Promise<{
+     *  analysisVersion: 'v1' | 'v2',
+     *  tree: Array<object>,
+     *  charts: Array<[idString, levelKind, number, Array<[chartsTagString, number, number, ...number[]]>]>
      * }>}
      */
     static async getChartsTagsBatch(params) {

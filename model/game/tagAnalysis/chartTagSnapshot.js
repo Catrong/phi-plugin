@@ -9,6 +9,11 @@ export const manifestSchema = z.strictObject({
 });
 const name = z.string().trim().min(1).max(256);
 const node = z.lazy(() => z.strictObject({ name, sortOrder: z.number().optional(), children: z.array(node) }));
+export function compactTagTree(nodes) {
+    return nodes.map(({ name, children, sortOrder }) => ({
+        name, ...(children.length ? { sortOrder } : {}), children: compactTagTree(children),
+    }));
+}
 const vote = z.tuple([name, z.number().positive(), z.int().positive()], z.int().nonnegative());
 export const snapshotSchema = z.strictObject({
     analysisVersion: z.enum(['v1', 'v2']),

@@ -22,6 +22,7 @@ export interface TagSnapshot {
     tree: TagNode[];
     charts: [id: string, rank: Rank, ballots: number, votes: Vote[]][];
 }
+export declare function compactTagTree(nodes: TagSnapshot['tree']): TagSnapshot['tree'];
 export declare const snapshotSchema: z.ZodType<TagSnapshot>;
 type Score = ComputedB30Score & {
     difficulty: number;
