@@ -88,10 +88,12 @@ export async function refreshChartTagSnapshot(input) {
 export async function analyzeChartTags(pool) {
     await (restored ??= restore())
     if (!current || !validTime(current.manifest)) throw Error('谱面标签快照尚未就绪或已过期，请等待同步')
+    const phiRanks = new Map(pool.phi.map((record, index) => [record, index + 1]))
+    const bestRanks = new Map(pool.best.map((record, index) => [record, index + 1]))
     const scores = pool.ranked.flatMap(record => {
         if (record.rank === 'LEGACY' || !record.difficulty) return []
         return [{ id: record.id, level: record.rank, rks: record.rks, score: record.score,
-            acc: record.acc, difficulty: record.difficulty }]
+            acc: record.acc, difficulty: record.difficulty, phiN: phiRanks.get(record), bestN: bestRanks.get(record) }]
     })
     return current.analyze(scores, pool.total)
 }

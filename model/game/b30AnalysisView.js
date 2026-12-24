@@ -70,7 +70,10 @@ function parseRadar(value) {
     })
     if (!categories.length && !grids.length && !axes.length && radar.points === '') return { grids, axes, points: '' }
     if (categories.length !== 5 || categories.some((name, i) => name !== dimensions[i].name) || axes.length !== 5 || !grids.length) throw new Error('分析 API 雷达图维度与页面不一致')
-    return { grids, axes, points: radarPoints(radar.points) }
+    return { grids, axes, points: radarPoints(radar.points),
+        b30Points: radar.b30Points === '' ? '' : radarPoints(radar.b30Points),
+        normalizedPoints: radar.normalizedPoints === '' ? '' : radarPoints(radar.normalizedPoints),
+        missingPeak: boolean(radar.missingPeak) }
 }
 /** @param {string} value */
 function textWidth(value) {

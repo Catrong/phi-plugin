@@ -311,6 +311,12 @@ export function buildTagRadar(categories, averageRks, percentage = false) {
     const radius = 55;
     const labelRadius = 78;
     const plotted = categories.filter(category => category.hasVotes).map(category => category.rks);
+    for (const category of categories) {
+        if (category.b30Peak != null)
+            plotted.push(category.b30Peak);
+        if (category.normalizedRks != null)
+            plotted.push(category.normalizedRks);
+    }
     const baseMin = percentage ? 0 : averageRks - 1;
     const baseMax = percentage ? 100 : averageRks + 1;
     const valueMin = Math.min(baseMin, ...plotted);
@@ -333,11 +339,17 @@ export function buildTagRadar(categories, averageRks, percentage = false) {
         return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
     })
         .join(' ');
+    const scorePoint = (index, value) => pointAt(index, value == null ? 0 : Math.min(1, Math.max(0, (value - axisMin) / axisSpan)));
+    const outline = (key) => {
+        if (!categories.some(category => category[key] != null))
+            return '';
+        return categories.map((category, index) => {
+            const point = scorePoint(index, category[key]);
+            return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
+        }).join(' ');
+    };
     const radarCategories = categories.map((category, index) => {
-        const normalized = category.hasVotes
-            ? Math.min(1, Math.max(0, (category.rks - axisMin) / axisSpan))
-            : 0;
-        const point = pointAt(index, normalized);
+        const point = scorePoint(index, category.hasVotes ? category.rks : null);
         const label = pointAt(index, 1, labelRadius);
         return {
             ...category,
@@ -356,6 +368,10 @@ export function buildTagRadar(categories, averageRks, percentage = false) {
             return { x: point.x, y: point.y };
         }),
         points: radarCategories.map(category => `${category.pointX.toFixed(1)},${category.pointY.toFixed(1)}`).join(' '),
+        ...('normalizedRks' in categories[0] ? {
+            b30Points: outline('b30Peak'), normalizedPoints: outline('normalizedRks'),
+            missingPeak: categories.some(category => category.b30Peak == null),
+        } : {}),
         categories: radarCategories,
     };
 }

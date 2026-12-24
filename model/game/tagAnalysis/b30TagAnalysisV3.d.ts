@@ -1,6 +1,8 @@
 // 由 API 的 sync:tag-analysis 生成
+import { type B30AnalysisRecord } from './b30TagAnalysis.js';
 import { buildAllScoreAnalysis } from './b30TagAnalysisV2.js';
-export declare function buildAllScoreAnalysisV3(...args: Parameters<typeof buildAllScoreAnalysis>): {
+type AnalysisInputs = Parameters<typeof buildAllScoreAnalysis>;
+export declare function buildAllScoreAnalysisV3(records: AnalysisInputs[0], response: AnalysisInputs[1], playerRks: number, b30?: B30AnalysisRecord[]): {
     analysisVersion: "v3";
     analysisMode: "top_five";
     tags: {
@@ -145,6 +147,8 @@ export declare function buildAllScoreAnalysisV3(...args: Parameters<typeof build
             ceiling: number;
             weightPercent: 30 | 10 | 25 | 20 | 15;
         }[];
+        normalizedRks: number | null;
+        b30Peak: number | null;
         coveredSlots: number;
         totalSlots: 5;
         eligibleCount: number;
@@ -152,12 +156,6 @@ export declare function buildAllScoreAnalysisV3(...args: Parameters<typeof build
         hasVotes: boolean;
     }[];
     radar: {
-        grids: string[];
-        axes: {
-            x: number;
-            y: number;
-        }[];
-        points: string;
         categories: {
             pointX: number;
             pointY: number;
@@ -169,7 +167,18 @@ export declare function buildAllScoreAnalysisV3(...args: Parameters<typeof build
             rks: number;
             votes: number;
             hasVotes: boolean;
+            b30Peak?: number | null;
+            normalizedRks?: number | null;
         }[];
+        b30Points?: string | undefined;
+        normalizedPoints?: string | undefined;
+        missingPeak?: boolean | undefined;
+        grids: string[];
+        axes: {
+            x: number;
+            y: number;
+        }[];
+        points: string;
     };
     strong: {
         eligible: boolean;
@@ -309,3 +318,4 @@ export declare function buildAllScoreAnalysisV3(...args: Parameters<typeof build
     minimumVotes: number;
     averageRks: number;
 };
+export {};

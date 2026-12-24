@@ -99,12 +99,6 @@ export declare function buildB30TagAnalysis(records: B30AnalysisRecord[], respon
         hasVotes: boolean;
     }[];
     radar: {
-        grids: string[];
-        axes: {
-            x: number;
-            y: number;
-        }[];
-        points: string;
         categories: {
             pointX: number;
             pointY: number;
@@ -116,7 +110,18 @@ export declare function buildB30TagAnalysis(records: B30AnalysisRecord[], respon
             rks: number;
             votes: number;
             hasVotes: boolean;
+            b30Peak?: number | null;
+            normalizedRks?: number | null;
         }[];
+        b30Points?: string | undefined;
+        normalizedPoints?: string | undefined;
+        missingPeak?: boolean | undefined;
+        grids: string[];
+        axes: {
+            x: number;
+            y: number;
+        }[];
+        points: string;
     };
     strong: B30TagSummary[];
     weak: B30TagSummary[];
@@ -130,13 +135,9 @@ export declare function buildTagRadar(categories: {
     rks: number;
     votes: number;
     hasVotes: boolean;
+    b30Peak?: number | null;
+    normalizedRks?: number | null;
 }[], averageRks: number, percentage?: boolean): {
-    grids: string[];
-    axes: {
-        x: number;
-        y: number;
-    }[];
-    points: string;
     categories: {
         pointX: number;
         pointY: number;
@@ -148,6 +149,17 @@ export declare function buildTagRadar(categories: {
         rks: number;
         votes: number;
         hasVotes: boolean;
+        b30Peak?: number | null;
+        normalizedRks?: number | null;
     }[];
+    b30Points?: string | undefined;
+    normalizedPoints?: string | undefined;
+    missingPeak?: boolean | undefined;
+    grids: string[];
+    axes: {
+        x: number;
+        y: number;
+    }[];
+    points: string;
 };
 export {};

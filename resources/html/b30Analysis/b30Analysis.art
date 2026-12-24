@@ -52,13 +52,18 @@
             <path d="M100 92 L{{axis.x}} {{axis.y}}" class="axis" vector-effect="non-scaling-stroke" />
             {{/each}}
             {{if analysis.complete && analysis.radar.points}}<polygon points="{{analysis.radar.points}}" class="strength" vector-effect="non-scaling-stroke" />{{/if}}
+            {{if analysis.radar.b30Points}}<polygon points="{{analysis.radar.b30Points}}" fill="none" stroke="#ff983d" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{{/if}}
+            {{if analysis.radar.normalizedPoints}}<polygon points="{{analysis.radar.normalizedPoints}}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{{/if}}
           </svg>
           {{each analysis.panels panel}}
           <div class="caption caption-{{panel.key}}" style="--accent: {{panel.color}}">
             {{panel.name}}<b>{{panel.value}}</b>
           </div>
           {{/each}}
-          {{if !analysis.complete}}<p class="radar-note">部分维度样本不足</p>{{/if}}
+          <div class="radar-legend">
+            <p class="radar-key"><span>维度得分</span><span>B30 峰值</span><span>抹除样本缺失</span></p>
+            {{if analysis.radar.missingPeak}}<p class="radar-note">{{analysis.radar.b30Points ? '缺少有效 B30 成绩的维度，橙线落在中心' : '暂无有效 B30 峰值'}}</p>{{/if}}
+          </div>
         </div>
         {{each analysis.panels panel}}
         <section class="dimension grid-glass {{panel.key}}" style="--accent: {{panel.color}}" aria-label="{{panel.name}}词条分析">

@@ -351,7 +351,6 @@
         <div class="tag-analysis-body {{if !b30Analysis.tagAnalysis || b30Analysis.tagAnalysis.insufficient}}is-insufficient{{/if}}">
             <div class="tag-analysis-content">
                 <div class="tag-radar-column">
-                    <div class="tag-radar-title"><span></span><p>维度得分</p></div>
                     {{if b30Analysis.tagAnalysis && b30Analysis.tagAnalysis.radar.categories.length}}
                     <svg class="tag-radar" viewBox="0 0 200 184" aria-label="分类标签能力雷达图">
                         {{each b30Analysis.tagAnalysis.radar.grids grid}}
@@ -361,6 +360,8 @@
                         <line class="tag-radar-axis" x1="100" y1="92" x2="{{axis.x}}" y2="{{axis.y}}"></line>
                         {{/each}}
                         <polygon class="tag-radar-shape" points="{{b30Analysis.tagAnalysis.radar.points}}"></polygon>
+                        {{if b30Analysis.tagAnalysis.radar.b30Points}}<polygon points="{{b30Analysis.tagAnalysis.radar.b30Points}}" fill="none" stroke="#ff983d" stroke-width="2.4" stroke-linejoin="round"></polygon>{{/if}}
+                        {{if b30Analysis.tagAnalysis.radar.normalizedPoints}}<polygon points="{{b30Analysis.tagAnalysis.radar.normalizedPoints}}" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"></polygon>{{/if}}
                         {{each b30Analysis.tagAnalysis.radar.categories category}}
                         <circle class="tag-radar-point" cx="{{category.pointX}}" cy="{{category.pointY}}" r="2.3"></circle>
                         <text class="tag-radar-label" x="{{category.labelX}}" y="{{category.labelY}}" text-anchor="{{category.anchor}}">
@@ -369,6 +370,7 @@
                         </text>
                         {{/each}}
                     </svg>
+                    {{if b30Analysis.tagAnalysis.radar.missingPeak}}<p class="tag-radar-note">{{b30Analysis.tagAnalysis.radar.b30Points ? '橙线缺样时落在中心' : '暂无有效 B30 峰值'}}</p>{{/if}}
                     {{/if}}
                 </div>
                 <div class="tag-ranking-column">
@@ -396,6 +398,7 @@
                         {{/each}}
                         {{/if}}
                     </div>
+                    <div class="tag-radar-key"><span>维度得分</span><span>B30 峰值</span><span>抹除样本缺失</span></div>
                 </div>
             </div>
             {{if !b30Analysis.tagAnalysis || b30Analysis.tagAnalysis.insufficient}}

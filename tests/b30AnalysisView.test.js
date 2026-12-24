@@ -18,6 +18,8 @@ function response(tags) {
         radar: { grids: ['100,78.3 113.1,87.8 108.1,103.1 91.9,103.1 86.9,87.8'],
             axes: [{ x: 100, y: 37 }, { x: 152.3, y: 75 }, { x: 132.3, y: 136.5 }, { x: 67.7, y: 136.5 }, { x: 47.7, y: 75 }],
             points: '100,66 120,85 118,115 80,118 73,83',
+            b30Points: '100,65 121,85 119,115 80,118 73,83', missingPeak: false,
+            normalizedPoints: '100,60 124,85 120,115 80,118 73,83',
             categories: ['读谱', '硬抗', '拆谱', '定位', '多指'].map(name => ({ name })) } }
 }
 const image = () => 'test.png'
@@ -81,6 +83,8 @@ test('模板编译成功，转义名称、不渲染无效数值和谱面推荐',
         gameuser: { avatar: 'avatar', PlayerId: '<img src=x>', rks: 15, ChallengeMode: 5, ChallengeModeRank: 4 } })
     assert.ok(html.includes('&#60;img src=x&#62;'))
     assert.ok(html.includes('<b>12,486</b> 票'))
+    assert.match(html, /class="radar-key"><span>维度得分<\/span><span>B30 峰值<\/span><span>抹除样本缺失<\/span>/)
+    assert.ok(html.indexOf('class="radar-key"') > html.indexOf('</svg>'))
     assert.ok(html.includes('计分 0/5'))
     assert.match(html, /helpHeader__ver"><p>BETA V3<\/p>/)
     assert.ok(!html.includes('词条分析 V3'))
@@ -91,13 +95,17 @@ test('模板编译成功，转义名称、不渲染无效数值和谱面推荐',
     assert.ok(!html.includes('谱面推荐'))
     assert.ok(!html.includes('随机'))
     assert.ok(!html.includes('class="strength"'))
+    assert.match(html, /points="100,65 [^"]+" fill="none" stroke="#ff983d"/)
+    assert.match(html, /points="100,60 [^"]+" fill="none" stroke="#fff"/)
     assert.match(html, /invalid[^>]*>&#60;script&#62;bad&#60;\/script&#62;<\/span>/)
 })
 
 test('沿用 API 网格和坐标，不按本地上限重新计算', () => {
     const data = response([tag('有效', 3, 3)])
     const view = buildB30AnalysisView(data, 15, image)
-    assert.deepEqual(view.radar, { grids: data.radar.grids, axes: data.radar.axes, points: data.radar.points })
+    const { categories, ...radar } = data.radar
+    assert.deepEqual(view.radar, radar)
+    assert.throws(() => buildB30AnalysisView({ ...data, radar: { ...data.radar, b30Points: '100,NaN' } }, 15, image), /顶点|坐标/)
     data.radar.points = '100,70 110,80 120,100 90,110 80,85'
     assert.equal(buildB30AnalysisView(data, 15, image).radar.points, data.radar.points)
     data.radar.grids[0] = '100,NaN'
@@ -106,6 +114,6 @@ test('沿用 API 网格和坐标，不按本地上限重新计算', () => {
 
 test('空雷达图不伪造刻度', () => {
     const data = response([])
-    data.radar = { grids: [], axes: [], points: '', categories: [] }
+    data.radar = { grids: [], axes: [], points: '', categories: [], b30Points: '', normalizedPoints: '', missingPeak: true }
     assert.deepEqual(buildB30AnalysisView(data, 15, image).radar, { grids: [], axes: [], points: '' })
 })

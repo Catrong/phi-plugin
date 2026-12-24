@@ -354,12 +354,42 @@
   left: calc(40 * var(--side));
   top: calc(20 * var(--step));
 }
-.radar-note {
+.radar-legend {
   position: absolute;
-  top: calc(11 * var(--step));
+  top: 100%;
   width: 100%;
   text-align: center;
-  font-size: 20px;
+  line-height: calc(1.5 * var(--step));
+}
+.radar-note {
+  font-size: 16px;
+  color: #ffda91;
+}
+.radar-key {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 17px;
+  color: #fff;
+}
+.radar-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.radar-key span::before {
+  content: "";
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px dashed #fff;
+}
+.radar-key span:first-child::before {
+  background: #42e8fa55;
+  border: 2px solid var(--ice);
+}
+.radar-key span:nth-child(2)::before {
+  border: 2px solid #ff983d;
 }
 
 .calculation-method {

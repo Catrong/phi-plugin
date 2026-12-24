@@ -1,6 +1,6 @@
 // 由 API 的 sync:tag-analysis 生成
 import { z } from 'zod/v4';
-import { buildB30TagAnalysis, getStrengthAnalysisRecords, MIN_CHART_TAG_VOTERS } from './b30TagAnalysis.js';
+import { buildB30TagAnalysis, getB30AnalysisRecords, getStrengthAnalysisRecords, MIN_CHART_TAG_VOTERS } from './b30TagAnalysis.js';
 import { buildAllScoreAnalysis, getAllAnalysisRecords } from './b30TagAnalysisV2.js';
 import { buildAllScoreAnalysisV3 } from './b30TagAnalysisV3.js';
 const maxSnapshotBytes = 8 * 1024 * 1024;
@@ -71,7 +71,7 @@ export function createTagAnalyzer(snapshot, algorithm) {
         if (selected)
             return { ...buildB30TagAnalysis(selected.records, response), threshold: selected.threshold };
         if (algorithm === 'v3')
-            return buildAllScoreAnalysisV3(all, response, rks);
+            return buildAllScoreAnalysisV3(all, response, rks, getB30AnalysisRecords(scores));
         return buildAllScoreAnalysis(all, response, rks);
     };
 }

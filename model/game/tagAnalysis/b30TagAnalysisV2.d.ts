@@ -219,12 +219,6 @@ export declare function buildAllScoreAnalysis(records: AnalysisRecord[], respons
         hasVotes: boolean;
     }[];
     radar: {
-        grids: string[];
-        axes: {
-            x: number;
-            y: number;
-        }[];
-        points: string;
         categories: {
             pointX: number;
             pointY: number;
@@ -236,7 +230,18 @@ export declare function buildAllScoreAnalysis(records: AnalysisRecord[], respons
             rks: number;
             votes: number;
             hasVotes: boolean;
+            b30Peak?: number | null;
+            normalizedRks?: number | null;
         }[];
+        b30Points?: string | undefined;
+        normalizedPoints?: string | undefined;
+        missingPeak?: boolean | undefined;
+        grids: string[];
+        axes: {
+            x: number;
+            y: number;
+        }[];
+        points: string;
     };
     insufficient: boolean;
     analysisMode: "threshold_pool";
