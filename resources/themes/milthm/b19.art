@@ -344,9 +344,9 @@
         <div class="analysis-panel-head">
             <div>
                 <p class="analysis-kicker">CHART PROFILE</p>
-                <p class="analysis-title">谱面实力分析 V3</p>
+                <p class="analysis-title">谱面实力分析 <small class="analysis-meta">V3</small></p>
             </div>
-            <p class="analysis-meta">{{if b30Analysis.tagAnalysis}}每维前五加权 · 空位计零 · 成绩 {{b30Analysis.tagAnalysis.recordCount}} · 选票 {{b30Analysis.tagAnalysis.totalVotes}}{{else}}暂无数据{{/if}}</p>
+            <p class="analysis-meta">{{if b30Analysis.tagAnalysis}}成绩 {{b30Analysis.tagAnalysis.recordCount}} · 选票 {{b30Analysis.tagAnalysis.totalVotes}}{{else}}暂无数据{{/if}}</p>
         </div>
         <div class="tag-analysis-body {{if !b30Analysis.tagAnalysis || b30Analysis.tagAnalysis.insufficient}}is-insufficient{{/if}}">
             <div class="tag-analysis-content">
