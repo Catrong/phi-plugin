@@ -1044,6 +1044,8 @@ export const phisongMessages = {
 export const aliasProposalWords = {
     status: {
         submitted: '等待初审',
+        pre_approved: '预审通过待添加',
+        special: '特殊情况',
         rejected_private: '私密拒绝',
         public_review_requested: '已申请公审',
         public_voting: '公开投票',

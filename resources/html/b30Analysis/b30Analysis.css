@@ -200,6 +200,11 @@
     0 100%
   );
 }
+.dimension h2 span {
+  font-size: 16px;
+  color: var(--muted);
+  letter-spacing: normal;
+}
 .dimension h2 b {
   margin-left: auto;
   color: var(--accent);
@@ -225,6 +230,10 @@
 .chart b,
 .tag b {
   color: var(--accent);
+}
+/* 前三名已在曲绘卡片展示 */
+.tag-row > .tag.valid:nth-child(n + 3) b {
+  color: #fff;
 }
 .artwork {
   position: relative;

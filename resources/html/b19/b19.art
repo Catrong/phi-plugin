@@ -360,14 +360,14 @@
         <div class="analysis-panel-head">
             <div>
                 <p class="analysis-kicker">CHART PROFILE</p>
-                <p class="analysis-title">谱面实力分析</p>
+                <p class="analysis-title">谱面实力分析 V3</p>
             </div>
-            <p class="analysis-meta">{{if b30Analysis.tagAnalysis && b30Analysis.tagAnalysis.threshold != null}}RKS≥{{b30Analysis.tagAnalysis.threshold.toFixed(1)}} · 成绩 {{b30Analysis.tagAnalysis.recordCount}} · 选票 {{b30Analysis.tagAnalysis.totalVotes}}{{else if b30Analysis.tagAnalysis}}有效票 {{b30Analysis.tagAnalysis.totalVotes}}{{else}}暂无数据{{/if}}</p>
+            <p class="analysis-meta">{{if b30Analysis.tagAnalysis}}每维前五加权 · 空位计零 · 成绩 {{b30Analysis.tagAnalysis.recordCount}} · 选票 {{b30Analysis.tagAnalysis.totalVotes}}{{else}}暂无数据{{/if}}</p>
         </div>
         <div class="tag-analysis-body {{if !b30Analysis.tagAnalysis || b30Analysis.tagAnalysis.insufficient}}is-insufficient{{/if}}">
             <div class="tag-analysis-content">
                 <div class="tag-radar-column">
-                    <div class="tag-radar-title"><span></span><p>分类汇总</p></div>
+                    <div class="tag-radar-title"><span></span><p>维度得分</p></div>
                     {{if b30Analysis.tagAnalysis && b30Analysis.tagAnalysis.radar.categories.length}}
                     <svg class="tag-radar" viewBox="0 0 200 184" aria-label="分类标签能力雷达图">
                         {{each b30Analysis.tagAnalysis.radar.grids grid}}

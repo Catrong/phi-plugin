@@ -18,8 +18,8 @@
                 </div>
             </div>
             <div class="helpHeader__right">
-                <p class="helpHeader__count">谱面实力 & 词条分析</p>
-                <div class="helpHeader__ver"><p>BETA</p></div>
+                <p class="helpHeader__count">谱面实力 · 词条分析</p>
+                <div class="helpHeader__ver"><p>BETA V3</p></div>
             </div>
         </div>
       <main class="analysis">
@@ -62,7 +62,7 @@
         </div>
         {{each analysis.panels panel}}
         <section class="dimension grid-glass {{panel.key}}" style="--accent: {{panel.color}}" aria-label="{{panel.name}}词条分析">
-          <h2><small>{{panel.number}}</small>{{panel.name}}<b>{{panel.value}}</b></h2>
+          <h2><small>{{panel.number}}</small>{{panel.name}}{{if panel.coverage}}<span>计分 {{panel.coverage}}</span>{{/if}}<b>{{panel.value}}</b></h2>
           {{if panel.cards.length}}
           <div class="charts">
             {{each panel.cards card}}
@@ -95,7 +95,7 @@
         <p><strong>投票</strong>统计全部成绩。谱面投票和词条支持均需至少 3 人，主选计 3 票，次选计 1 票。</p>
         <p><strong>贡献</strong>系数为词条票数除以该谱最高票数。单曲 RKS 和定数乘以系数，分别得到贡献和估计定数。</p>
         <p><strong>有效词条</strong>取最高单谱贡献。参与谱面至少 3 张，且最高估计定数 ≥ 玩家 RKS − 0.5 才计入维度。</p>
-        <p><strong>维度</strong>按参与谱面数加权平均。词条在不足 3 张谱面上得票最高（含并列）时权重减半，可跨维度计入。</p>
+        <p><strong>维度</strong>每项取分数最高的 5 个有效词条，依次按 30%、25%、20%、15%、10% 计分。空位计零。</p>
         <p class="calculation-method-note">维度参考 @空游小站（kyou.net.cn） ， 投票由插件收集，前往 phib19.top 或使用 /settag 指令参与投票。</p>
       </aside>
         <div class="chapFooter">

@@ -2,6 +2,7 @@
 import { z } from 'zod/v4';
 import { buildB30TagAnalysis, getStrengthAnalysisRecords, MIN_CHART_TAG_VOTERS } from './b30TagAnalysis.js';
 import { buildAllScoreAnalysis, getAllAnalysisRecords } from './b30TagAnalysisV2.js';
+import { buildAllScoreAnalysisV3 } from './b30TagAnalysisV3.js';
 const maxSnapshotBytes = 8 * 1024 * 1024;
 export const manifestSchema = z.strictObject({
     format: z.literal(1), version: z.uuid(), generatedAt: z.iso.datetime(),
@@ -41,7 +42,10 @@ export const snapshotSchema = z.strictObject({
     }
     return true;
 }, '谱面投票统计不一致');
-export function createTagAnalyzer(snapshot) {
+export function createTagAnalyzer(snapshot, algorithm) {
+    if (algorithm === 'v3' && snapshot.analysisVersion !== 'v2') {
+        throw new Error('V3 分析需要包含主选票的 V2 标签快照');
+    }
     const charts = new Map(snapshot.charts.map(row => [row[0] + row[1], row]));
     return (scores, rks) => {
         const normalized = Object.create(null);
@@ -66,6 +70,8 @@ export function createTagAnalyzer(snapshot) {
         const response = { normalized, support, ballotCounts, tree, summaries };
         if (selected)
             return { ...buildB30TagAnalysis(selected.records, response), threshold: selected.threshold };
+        if (algorithm === 'v3')
+            return buildAllScoreAnalysisV3(all, response, rks);
         return buildAllScoreAnalysis(all, response, rks);
     };
 }

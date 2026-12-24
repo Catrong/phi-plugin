@@ -40,7 +40,7 @@ function contribution(value) {
 function tag(value) {
     const item = object(value)
     return { name: text(item.name), rks: number(item.rks), ceiling: number(item.ceiling),
-        sampleCount: count(item.sampleCount), dimensionWeight: number(item.dimensionWeight),
+        sampleCount: count(item.sampleCount), valid: boolean(item.eligible),
         contributions: array(item.contributions).map(contribution) }
 }
 const dimensions = [
@@ -98,14 +98,13 @@ function packRows(tags, width) {
 export function buildB30AnalysisView(response, playerRks, illustration) {
     number(playerRks)
     const data = object(response)
-    if (data.valueUnit !== 'rks') throw new Error('analysis 指令需要第二版分析 API，请将 b30AnalysisVersion 设为 v2')
-    const minimumSamples = count(data.minimumTagSamples)
-    if (!minimumSamples) throw new Error('分析 API 最小样本数无效')
+    if (data.analysisVersion !== 'v3' || data.valueUnit !== 'rks') throw new Error('谱面分析需要 V3 计分结果')
     const totalVotes = count(data.totalVotes)
     const insufficient = boolean(data.insufficient)
     const categories = array(data.categories).map(value => {
         const item = object(value)
-        return { name: text(item.name), rks: number(item.rks), hasVotes: boolean(item.hasVotes) }
+        return { name: text(item.name), rks: number(item.rks), hasVotes: boolean(item.hasVotes),
+            coveredSlots: count(item.coveredSlots), totalSlots: count(item.totalSlots) }
     })
     const groups = array(data.tagGroups).map(value => {
         const item = object(value)
@@ -115,11 +114,13 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
     const panels = dimensions.map((dimension, index) => {
         const category = categories.find(item => item.name === dimension.name)
         const source = groups.find(item => item.name === dimension.name)?.tags ?? []
-        const sorted = source.map(item => ({ ...item, valid: item.sampleCount >= minimumSamples && item.ceiling >= playerRks - 0.5 }))
-            .sort((a, b) => Number(b.valid) - Number(a.valid) || b.dimensionWeight - a.dimensionWeight || b.rks - a.rks || a.name.localeCompare(b.name, 'zh-CN'))
+        const sorted = source.sort((a, b) => Number(b.valid) - Number(a.valid) || b.rks - a.rks || a.name.localeCompare(b.name, 'zh-CN'))
         if (new Set(source.map(item => item.name)).size !== source.length) throw new Error('分析 API 词条重复')
         const valid = sorted.filter(item => item.valid)
         if (Boolean(category?.hasVotes) !== Boolean(valid.length)) throw new Error('分析 API 维度与有效词条不一致')
+        if (category && (category.totalSlots !== 5 || category.coveredSlots !== Math.min(valid.length, category.totalSlots))) {
+            throw new Error('维度计分数量与有效词条不一致')
+        }
         const cards = valid.slice(0, 3).map(item => {
             const best = [...item.contributions].sort((a, b) => b.rks - a.rks)[0]
             if (!best) throw new Error(`有效词条缺少代表谱面：${item.name}`)
@@ -145,6 +146,7 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
             : index === 1 ? `M${height * .3} 1 L1 ${height - 1}`
             : index === 4 ? `M559 1 L${560 - height * .3} ${height - 1}` : `M${height * .3} 1 L559 1`
         return { ...dimension, number: `0${index + 1}`, value: category?.hasVotes ? category.rks.toFixed(2) : '样本不足',
+            coverage: category ? `${category.coveredSlots}/${category.totalSlots}` : null,
             rks: category?.hasVotes ? category.rks : null, height, edge, cards,
             headingLeft: (height - 13) * .3 + 18,
             chartHeight, chartWidth: chartHeight * 256 / 135, chartLeft: (height - 48 - chartHeight) * .3 + 18,

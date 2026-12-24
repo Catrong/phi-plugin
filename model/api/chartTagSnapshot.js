@@ -38,7 +38,7 @@ export async function readTagBundle(bundle) {
     }
     const raw = await unzip(bytes, { maxOutputLength: 32 * 1024 * 1024 })
     const snapshot = snapshotSchema.parse(JSON.parse(raw.toString()))
-    return { manifest, analyze: createTagAnalyzer(snapshot) }
+    return { manifest, analyze: createTagAnalyzer(snapshot, 'v3') }
 }
 
 async function restore() {

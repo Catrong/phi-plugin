@@ -2,6 +2,8 @@ import type { PlatformEvent, PlatformUserId } from '../../components/platform/ty
 
 export type AliasProposalStatus =
     | 'submitted'
+    | 'pre_approved'
+    | 'special'
     | 'rejected_private'
     | 'public_review_requested'
     | 'public_voting'
@@ -17,7 +19,7 @@ export interface AliasProposalRecord {
     alias: string
     songId: string
     status: AliasProposalStatus
-    source?: 'web' | 'bot'
+    source?: 'web' | 'bot' | 'wps'
     note?: string | null
     createdAt: string
     updatedAt: string

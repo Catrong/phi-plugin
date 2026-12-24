@@ -4,12 +4,13 @@ import { gzipSync } from 'node:zlib'
 import test from 'node:test'
 import { readTagBundle } from '../model/api/chartTagSnapshot.js'
 
-/** @param {number} age @param {number} primary */
-function bundle(age, primary) {
+/** @param {number} age @param {number} primary @param {'v1'|'v2'} [analysisVersion] */
+function bundle(age, primary, analysisVersion = 'v2') {
     const body = gzipSync(JSON.stringify({
-        analysisVersion: 'v2',
+        analysisVersion,
         tree: [{ name: '硬抗', children: [{ name: '纵连', children: [] }] }],
-        charts: [['song.0', 'IN', 4, [['纵连', 4, 4, primary]]]],
+        charts: ['song.0', 'second.0', 'third.0'].map(id =>
+            [id, 'IN', 4, [analysisVersion === 'v2' ? ['纵连', 4, 4, primary] : ['纵连', 4, 4]]]),
     }))
     const manifest = {
         format: 1, version: randomUUID(), generatedAt: new Date(Date.now() - age).toISOString(),
@@ -32,6 +33,18 @@ test('重启后仅凭本地标签快照计算，损坏更新不影响已加载�
     assert.equal(result.totalVotes, 4)
     assert.equal(result.tags[0].name, '纵连')
     assert.equal(result.tags[0].rks, 14)
+})
+
+test('插件用 V2 快照执行 V3，单个有效词条仅占三成，拒绝缺主选票的快照', async () => {
+    await assert.rejects(readTagBundle(bundle(0, 3, 'v1')), /主选票/)
+    const current = await readTagBundle(bundle(0, 3))
+    assert.ok(current)
+    const result = current.analyze(['song.0', 'second.0', 'third.0'].map(id => ({
+        id: /** @type {idString} */ (id), level: 'IN', score: 980000, acc: 98, rks: 14, difficulty: 15,
+    })), 14)
+    assert.equal(result.analysisMode, 'top_five')
+    assert.equal(result.categories[0].rks, 4.2)
+    assert.equal(result.categories[0].coveredSlots, 1)
 })
 
 test('拒绝过期、未来时间及截断的标签快照', async () => {
