@@ -151,6 +151,23 @@ test('a missing Bot identity is registered on reconnect and concurrent recovery 
     }
 })
 
+test('国服和国际服直接请求无尾斜杠的存档列表', async t => {
+    const interceptor = axios.interceptors.request.use(config => {
+        config.adapter = async request => {
+            assert.ok(request.url)
+            const url = new URL(request.url)
+            assert.equal(url.pathname, '/1.1/gamesaves')
+            assert.equal(url.searchParams.get('include'), 'cover,gameFile')
+            return { data: { results: [] }, status: 200, statusText: 'OK', headers: {}, config: request }
+        }
+        return config
+    })
+    t.after(() => axios.interceptors.request.eject(interceptor))
+    for (const global of [false, true]) {
+        assert.deepEqual(await new SaveManager(global).saveArray('test', 'test'), [])
+    }
+})
+
 test('认证和存档请求拒绝重定向，不转发凭据', async t => {
     let forwarded = 0
     const server = createServer((req, res) => {
