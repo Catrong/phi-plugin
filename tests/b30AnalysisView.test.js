@@ -13,7 +13,7 @@ function tag(name, samples, rks, ceiling = 16) {
 function response(tags) {
     const coveredSlots = Math.min(5, tags.filter(t => t.eligible).length)
     return { analysisVersion: 'v3', valueUnit: 'rks', totalVotes: 12486, insufficient: false,
-        categories: [{ name: '读谱', rks: 15, hasVotes: coveredSlots > 0, coveredSlots, totalSlots: 5 }],
+        categories: [{ name: '读谱', rks: 15, b30Peak: 16, normalizedRks: 15.5, hasVotes: coveredSlots > 0, coveredSlots, totalSlots: 5 }],
         tagGroups: [{ name: '读谱', tags }],
         radar: { grids: ['100,78.3 113.1,87.8 108.1,103.1 91.9,103.1 86.9,87.8'],
             axes: [{ x: 100, y: 37 }, { x: 152.3, y: 75 }, { x: 132.3, y: 136.5 }, { x: 67.7, y: 136.5 }, { x: 47.7, y: 75 }],
@@ -23,6 +23,21 @@ function response(tags) {
             categories: ['读谱', '硬抗', '拆谱', '定位', '多指'].map(name => ({ name })) } }
 }
 const image = () => 'test.png'
+
+test('雷达数值按两位小数合并，保留每种颜色并区分缺样和零分', () => {
+    const data = response([tag('差速', 3, 15)])
+    /** @param {number | null} b30Peak @param {number} normalizedRks */
+    const labels = (b30Peak, normalizedRks) => buildB30AnalysisView({
+        ...data, categories: [{ ...data.categories[0], b30Peak, normalizedRks }],
+    }, 15, image).panels[0].labels
+    assert.deepEqual(labels(16, 15.5).map(item => item.value), ['15.00', '16.00', '15.50'])
+    assert.deepEqual(labels(16, 15.004)[0].lines, ['rks', 'normalizedRks'])
+    assert.deepEqual(labels(16, 16)[1].lines, ['b30Peak', 'normalizedRks'])
+    assert.deepEqual(labels(15, 15), [{ value: '15.00', lines: ['rks', 'b30Peak', 'normalizedRks'] }])
+    assert.equal(labels(null, 15)[1].value, '—')
+    assert.equal(labels(0, 15)[1].value, '0.00')
+    assert.throws(() => labels(NaN, 15), /数值无效/)
+})
 
 test('总票数沿用接口统计，零票有效，缺失或非整数不参与渲染', () => {
     const data = response([])

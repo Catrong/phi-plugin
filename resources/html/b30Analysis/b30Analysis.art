@@ -57,7 +57,13 @@
           </svg>
           {{each analysis.panels panel}}
           <div class="caption caption-{{panel.key}}" style="--accent: {{panel.color}}">
-            {{panel.name}}<b>{{panel.value}}</b>
+            {{panel.name}}
+            <div class="radar-values">
+              {{each panel.labels label}}
+              <b class="{{label.lines[0]}}">{{label.value}}{{if label.lines.length > 1}}<span>{{each label.lines line}}<i class="{{line}}"></i>{{/each}}</span>{{/if}}</b>
+              {{/each}}
+              {{if !panel.labels.length}}<b>样本不足</b>{{/if}}
+            </div>
           </div>
           {{/each}}
           <div class="radar-legend">

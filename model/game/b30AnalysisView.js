@@ -43,6 +43,18 @@ function tag(value) {
         sampleCount: count(item.sampleCount), valid: boolean(item.eligible),
         contributions: array(item.contributions).map(contribution) }
 }
+/** @param {{rks: number, b30Peak: number | null, normalizedRks: number}} category */
+function radarLabels({ rks, b30Peak, normalizedRks }) {
+    /** @type {Map<string, string[]>} */
+    const groups = new Map()
+    for (const [series, score] of Object.entries({ rks, b30Peak, normalizedRks })) {
+        const value = score === null ? '—' : score.toFixed(2)
+        const lines = groups.get(value) ?? []
+        lines.push(series)
+        groups.set(value, lines)
+    }
+    return Array.from(groups, ([value, lines]) => ({ value, lines }))
+}
 const dimensions = [
     { name: '读谱', key: 'reading', color: '#75e5ef' },
     { name: '硬抗', key: 'stamina', color: '#ffa478' },
@@ -106,7 +118,11 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
     const insufficient = boolean(data.insufficient)
     const categories = array(data.categories).map(value => {
         const item = object(value)
-        return { name: text(item.name), rks: number(item.rks), hasVotes: boolean(item.hasVotes),
+        const hasVotes = boolean(item.hasVotes)
+        const rks = number(item.rks)
+        const labels = hasVotes ? radarLabels({ rks, b30Peak: item.b30Peak === null ? null : number(item.b30Peak),
+            normalizedRks: number(item.normalizedRks) }) : []
+        return { name: text(item.name), rks, hasVotes, labels,
             coveredSlots: count(item.coveredSlots), totalSlots: count(item.totalSlots) }
     })
     const groups = array(data.tagGroups).map(value => {
@@ -150,6 +166,7 @@ export function buildB30AnalysisView(response, playerRks, illustration) {
             : index === 4 ? `M559 1 L${560 - height * .3} ${height - 1}` : `M${height * .3} 1 L559 1`
         return { ...dimension, number: `0${index + 1}`, value: category?.hasVotes ? category.rks.toFixed(2) : '样本不足',
             coverage: category ? `${category.coveredSlots}/${category.totalSlots}` : null,
+            labels: category?.labels ?? [],
             rks: category?.hasVotes ? category.rks : null, height, edge, cards,
             headingLeft: (height - 13) * .3 + 18,
             chartHeight, chartWidth: chartHeight * 256 / 135, chartLeft: (height - 48 - chartHeight) * .3 + 18,
