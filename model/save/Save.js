@@ -9,7 +9,7 @@ import fCompute from '../game/fCompute.js'
 import getInfo from '../game/getInfo.js'
 import getRksRank from '../game/getRksRank.js'
 import makeRequest from '../api/makeRequest.js'
-import { localAvgSnapshot, lookupAvgRange } from '../api/avgSnapshot.js'
+import { localAvgSnapshot, lookupAvgRange, lookupPhiStats } from '../api/avgSnapshot.js'
 import LevelRecordInfo from '../game/LevelRecordInfo.js'
 import { buildPool, minUpRks as coreMinUpRks, suggest as coreSuggest } from '../game/phi-core/index.js'
 
@@ -22,18 +22,15 @@ import { buildPool, minUpRks as coreMinUpRks, suggest as coreSuggest } from '../
  * @param {boolean} [raw]
  */
 export function applyAllAverages(cards, groups, rks, mixed, raw = false) {
-    const start = Math.floor((rks - 0.05) / 0.05)
-    const end = (rks + 0.05) / 0.05
-    const first = lookupAvgRange(groups, { minRks: start * 0.05, maxRks: Math.floor(end) * 0.05 })
+    const { baseRange, upperRange } = averageRanges(rks)
+    const first = lookupAvgRange(groups, baseRange)
     if (!first && !mixed) throw new Error('avg-getAllSongAccAvg failed')
     const passed = cards.slice(0, 27).every(card => {
         if (card.rank === 'LEGACY') return true
         const avg = first?.[card.id]?.[card.rank]?.[0]
         return avg == null || card.acc >= avg
     })
-    const second = mixed || passed ? lookupAvgRange(groups, {
-        minRks: (start + 2) * 0.05, maxRks: (Math.ceil(end) + 2) * 0.05
-    }) : undefined
+    const second = mixed || passed ? lookupAvgRange(groups, upperRange) : undefined
     if (!first && !second) throw new Error('avg-getAllSongAccAvg failed')
 
     /** @param {number | undefined} value */
@@ -51,6 +48,60 @@ export function applyAllAverages(cards, groups, rks, mixed, raw = false) {
         card.accAvg = raw ? avg : mixed
             ? `Avg: ${format(base)} / ${format(upper)}`
             : `Avg: ${format(avg)}`
+    }
+    return passed
+}
+
+/** @param {number} rks */
+function averageRanges(rks) {
+    const start = Math.floor((rks - 0.05) / 0.05)
+    const end = (rks + 0.05) / 0.05
+    return {
+        baseRange: { minRks: start * 0.05, maxRks: Math.floor(end) * 0.05 },
+        upperRange: { minRks: (start + 2) * 0.05, maxRks: (Math.ceil(end) + 2) * 0.05 },
+    }
+}
+
+/** @param {'red'|'gold'|'blue'|'green'} [color] */
+function topColor(color) {
+    return color === 'red' ? 'Lower' : color === 'gold' ? 'Higher' : color === 'blue' ? 'Hyper' : 'Finished'
+}
+
+/**
+ * @param {({difficulty:number, accAvg?:string|number, accKind?:string}|undefined)[]} cards
+ * @param {Parameters<typeof lookupPhiStats>[0] | undefined} bins
+ * @param {number} rks
+ * @param {NonNullable<Parameters<Save['getB19']>[2]>} option
+ * @param {boolean} [passed]
+ */
+export function applyPhiAverages(cards, bins, rks, option, passed = false) {
+    if (!bins || option.avgType === 'none') return
+    const { baseRange, upperRange } = averageRanges(rks)
+    const mixed = option.avgType === 'mixed'
+    /** @param {number | undefined} value */
+    const format = value => value == null ? '—' : value.toFixed(4)
+    for (const [index, card] of cards.slice(0, 3).entries()) {
+        if (!card) continue
+        const base = lookupPhiStats(bins, baseRange, index, card.difficulty)
+        if (option.avgType === 'top') {
+            if (base) {
+                card.accAvg = `Top ${base.top.toFixed(2)}%`
+                card.accKind = topColor(option.color)
+            }
+            continue
+        }
+        const upper = mixed || passed ? lookupPhiStats(bins, upperRange, index, card.difficulty) : undefined
+        const useUpper = upper != null && (passed || !base)
+        const avg = (useUpper ? upper : base)?.average
+        if (avg == null) continue
+        const b30 = option.avgType === 'b30'
+        const highPair = b30 ? option.color !== 'red' && option.color !== 'gold' : useUpper
+        card.accKind = highPair
+            ? (card.difficulty < avg ? 'Hyper' : 'Finished')
+            : (card.difficulty < avg ? 'Lower' : 'Higher')
+        card.accAvg = option.avgValue ? avg : mixed
+            ? `Avg: ${format(base?.average)} / ${format(upper?.average)}`
+            : `${b30 ? 'BAvg' : 'Avg'}: ${format(avg)}`
     }
 }
 
@@ -393,14 +444,14 @@ export default class Save {
         if (option.avgType !== 'none' && await canUseApi(e, 'scoreStatistics')) {
             try {
 
-                const snapshot = option.avgType === 'top' ? undefined : await localAvgSnapshot()
+                const snapshot = await localAvgSnapshot()
+                const { baseRange } = averageRanges(com_rks)
                 if (!option.avgType || option.avgType === "all" || option.avgType === "mixed") {
-                    applyAllAverages(b19_list, snapshot?.all, com_rks, option.avgType === "mixed", option.avgValue)
+                    const passed = applyAllAverages(b19_list, snapshot?.all, com_rks, option.avgType === "mixed", option.avgValue)
+                    applyPhiAverages(phi, snapshot?.phi, com_rks, option, passed)
                 } else if (option.avgType === "b30") {
-                    const res = lookupAvgRange(snapshot?.b30, {
-                        minRks: Math.floor((com_rks - 0.05) / 0.05) * 0.05,
-                        maxRks: Math.floor((com_rks + 0.05) / 0.05) * 0.05
-                    })
+                    applyPhiAverages(phi, snapshot?.phi, com_rks, option)
+                    const res = lookupAvgRange(snapshot?.b30, baseRange)
                     if (!res) {
                         throw new Error('avg-getAllSongAccAvgB30 failed')
                     }
@@ -421,30 +472,16 @@ export default class Save {
                         }
                     }
                 } else if (option.avgType === "top") {
+                    applyPhiAverages(phi, snapshot?.phi, com_rks, option)
                     const res = await makeRequest.getAllSongAccRank({
                         queries: b19Dual,
                         dimension: ["all", "b30"],
-                        minRks: Math.floor((com_rks - 0.05) / 0.05) * 0.05,
-                        maxRks: Math.floor((com_rks + 0.05) / 0.05) * 0.05
+                        ...baseRange
                     }, { event: e })
                     if (!res) {
                         throw new Error('avg-getAllSongAccRank failed')
                     }
-                    let kind = "Finished"
-                    switch (option.color) {
-                        case "red":
-                            kind = "Lower";
-                            break;
-                        case "gold":
-                            kind = "Higher";
-                            break;
-                        case "blue":
-                            kind = "Hyper";
-                            break;
-                        case "green":
-                            kind = "Finished";
-                            break;
-                    }
+                    const kind = topColor(option.color)
                     for (let i = 0; i < b19_list.length; ++i) {
                         const x = b19_list[i];
                         if (x.rank == 'LEGACY') continue;
@@ -457,7 +494,7 @@ export default class Save {
                     }
                 }
             } catch (e) {
-                logger.warn(`[phi-plugin][avg]均值数据获取失败，已跳过均值显示`)
+                logger.warn(`[phi-plugin][avg]均值数据获取失败`, e)
             }
         }
 

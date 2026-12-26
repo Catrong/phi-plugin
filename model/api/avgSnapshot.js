@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
@@ -12,11 +13,13 @@ import logger from '../../components/Logger.js'
 const unzip = promisify(gunzip)
 const maxAge = 48 * 3600_000
 const cacheFile = path.join(dataPath, 'avg-snapshot.bin')
-/** @type {readonly ['all','b30']} */
-const dimensions = ['all', 'b30']
 /** @typedef {Record<string, Record<string, Record<string,[number,number]>>>} Groups */
-/** @typedef {{format:1, version:string, generatedAt:string, files:Record<'all'|'b30',{bytes:number,sha256:string}>}} Manifest */
-/** @type {{manifest:Manifest, data:Record<'all'|'b30',Groups>} | undefined} */
+const counts = z.record(z.string().refine(key => String(Number(key)) === key && Number(key) > 0 && Number(key) <= 20), z.int().positive())
+const phiSchema = z.record(z.string().refine(key => /^(0|[1-9]\d*)$/.test(key) && Number(key) <= 4000), z.tuple([counts, counts, counts]))
+/** @typedef {z.infer<typeof phiSchema>} PhiBins */
+/** @typedef {{bytes:number,sha256:string}} FileInfo */
+/** @typedef {{format:1, version:string, generatedAt:string, files:Record<'all'|'b30',FileInfo> & {phi?:FileInfo}}} Manifest */
+/** @type {{manifest:Manifest, data:Record<'all'|'b30',Groups> & {phi?:PhiBins}} | undefined} */
 let current
 let running = false
 let retryAt = 0
@@ -28,20 +31,32 @@ let restored
 function validate(manifest) {
     if (manifest?.format !== 1 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(manifest.version)
         || !Number.isFinite(Date.parse(manifest.generatedAt)) || Date.parse(manifest.generatedAt) > Date.now() + 60_000) throw Error('快照清单无效')
-    for (const kind of dimensions) {
+    for (const kind of /** @type {const} */ (['all', 'b30', 'phi'])) {
+        if (kind === 'phi' && manifest.files?.phi === undefined) continue
         const file = manifest.files?.[kind]
         if (!file || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 64 * 1024 ** 2 || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error('快照文件描述无效')
     }
 }
 
-/** @param {Buffer} bytes @param {Manifest['files']['all']} file @returns {Promise<Groups>} */
-async function decode(bytes, file) {
+/** @param {Buffer} bytes @param {FileInfo} file @returns {Promise<unknown>} */
+async function unpack(bytes, file) {
     if (bytes.length !== file.bytes || createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw Error('快照文件校验失败')
-    const groups = JSON.parse((await unzip(bytes, { maxOutputLength: 256 * 1024 ** 2 })).toString('utf8'))
-    /** @param {object} value */
+    return JSON.parse((await unzip(bytes, { maxOutputLength: 256 * 1024 ** 2 })).toString('utf8'))
+}
+
+/** @param {Buffer} bytes @param {FileInfo} file @returns {Promise<Groups>} */
+async function decode(bytes, file) {
+    const groups = await unpack(bytes, file)
+    validateGroups(groups)
+    return groups
+}
+
+/** @param {unknown} groups @returns {asserts groups is Groups} */
+function validateGroups(groups) {
+    /** @param {unknown} value @returns {value is Record<string, unknown>} */
     const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
     if (!record(groups)) throw Error('快照区间无效')
-    for (const [key,songs] of Object.entries(/** @type {Groups} */ (groups))) {
+    for (const [key,songs] of Object.entries(groups)) {
         if (!/^\d+,\d+$/.test(key) || !record(songs)) throw Error('快照区间无效')
         for (const ranks of Object.values(songs)) {
             if (!record(ranks)) throw Error('快照曲目无效')
@@ -50,7 +65,6 @@ async function decode(bytes, file) {
             }
         }
     }
-    return groups
 }
 
 /** @param {Buffer} bytes */
@@ -63,8 +77,12 @@ export async function readSnapshotBundle(bytes) {
     if (Date.now() - Date.parse(manifest.generatedAt) >= maxAge) return
     const middle = split + 1 + manifest.files.all.bytes
     const all = await decode(bytes.subarray(split + 1, middle), manifest.files.all)
-    const b30 = await decode(bytes.subarray(middle), manifest.files.b30)
-    return { manifest, data: { all, b30 } }
+    const end = middle + manifest.files.b30.bytes
+    const b30 = await decode(bytes.subarray(middle, end), manifest.files.b30)
+    const file = manifest.files.phi
+    if (!file && end !== bytes.length) throw Error('本地快照长度无效')
+    const phi = file ? phiSchema.parse(await unpack(bytes.subarray(end), file)) : undefined
+    return { manifest, data: { all, b30, phi } }
 }
 
 async function restore() {
@@ -90,25 +108,28 @@ export async function refreshAvgSnapshot(manifest) {
         if (current?.manifest.version === manifest.version || Date.now() - Date.parse(manifest.generatedAt) >= maxAge) return
         const delay = createHash('sha256').update(botApiAuth.getClientId()).digest().readUInt32BE() % 60_000
         await new Promise(resolve => setTimeout(resolve, delay).unref())
-        /** @param {'all'|'b30'} kind */
+        /** @param {'all'|'b30'|'phi'} kind */
         async function download(kind) {
             const route = '/bot/avg-snapshots/' + manifest.version + '/' + kind
             const file = manifest.files[kind]
+            if (!file) throw Error('缺少快照文件描述')
             const response = await axios.get(APIBASEURL + route, { headers: botApiAuth.sign('GET', route, ''), responseType:'arraybuffer', maxRedirects:0, maxContentLength:file.bytes, signal:AbortSignal.timeout(120_000) })
-            const bytes = Buffer.from(response.data)
-            return {bytes, groups:await decode(bytes,file)}
+            return Buffer.from(response.data)
         }
-        const all = await download('all')
-        const b30 = await download('b30')
+        const parts = [Buffer.from(JSON.stringify(manifest)+'\n'), await download('all'), await download('b30')]
+        if (manifest.files.phi) parts.push(await download('phi'))
+        const bundle = Buffer.concat(parts)
+        const next = await readSnapshotBundle(bundle)
+        if (!next) throw Error('下载期间快照已过期')
         await fs.mkdir(dataPath, {recursive:true})
         const temp = cacheFile + '.' + randomUUID()
         try {
-            await fs.writeFile(temp, Buffer.concat([Buffer.from(JSON.stringify(manifest)+'\n'), all.bytes,b30.bytes]))
+            await fs.writeFile(temp, bundle)
             await fs.rename(temp,cacheFile)
         } finally {
             await fs.rm(temp,{force:true})
         }
-        current = {manifest, data:{all:all.groups,b30:b30.groups}}
+        current = next
         failures = 0
     } catch (error) {
         retryAt = Date.now() + Math.min(3600_000, 60_000 * 2 ** Math.min(failures++,6))
@@ -121,4 +142,28 @@ export async function refreshAvgSnapshot(manifest) {
 /** @param {Groups | undefined} groups @param {{minRks:number,maxRks:number}} range */
 export function lookupAvgRange(groups, range) {
     return groups?.[Math.floor(range.minRks / 0.005) + ',' + Math.floor(range.maxRks / 0.005)]
+}
+
+/**
+ * @param {PhiBins} bins
+ * @param {{minRks:number,maxRks:number}} range
+ * @param {number} index
+ * @param {number} difficulty
+ */
+export function lookupPhiStats(bins, range, index, difficulty) {
+    let total = 0
+    let sum = 0
+    let atLeast = 0
+    const last = Math.floor(range.maxRks / 0.005)
+    for (let bin = Math.floor(range.minRks / 0.005); bin <= last; bin++) {
+        const distribution = bins[bin]?.[index]
+        if (!distribution) continue
+        for (const [key, count] of Object.entries(distribution)) {
+            const value = Number(key)
+            sum += value * count
+            total += count
+            if (value >= difficulty) atLeast += count
+        }
+    }
+    if (total) return { average: sum / total, top: atLeast / total * 100 }
 }
