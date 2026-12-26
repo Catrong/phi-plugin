@@ -1,3 +1,4 @@
+import { deliverReply } from '../../components/command/context.js'
 import Config from '../../components/Config.js'
 import logger from '../../components/Logger.js'
 import { segment } from '../../components/index.js'
@@ -409,9 +410,9 @@ function dispatchMessage(e, parts, options = {}) {
 
     const replyData = { ...markdownData, ...data }
     if (recallMsg !== undefined) replyData.recallMsg = recallMsg
-    const sendPayload = (/** @type {unknown} */ payload, /** @type {Record<string, unknown>} */ payloadData) => at
+    const sendPayload = (/** @type {unknown} */ payload, /** @type {Record<string, unknown>} */ payloadData) => deliverReply(() => at
         ? send.send_with_At(e, payload, quote, payloadData)
-        : send.reply(e, payload, quote, payloadData)
+        : send.reply(e, payload, quote, payloadData))
 
     /**
      * 默认设置下，图片与文本/Markdown/按钮消息分开：

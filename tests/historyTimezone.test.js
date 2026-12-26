@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fCompute from '../model/game/fCompute.js'
 import saveHistory from '../model/save/saveHistory.js'
+
+const songId = /** @type {idString} */ ('song.0')
 import ScoreHistory from '../model/save/scoreHistory.js'
 
 /** 固定绝对时刻，避免测试环境时区影响断言 */
@@ -47,12 +49,14 @@ test('saveHistory 提供用于展示的时区', () => {
 
 test('单曲历史从 v4 记录展开后按记录方时区展示', () => {
     /**与 API v4 响应同构：UTC 分量 + 来源时区 */
-    const history = new saveHistory(/** @type {any} */ ({
+    const history = new saveHistory({
         version: 4,
         timezone: '+08:00',
-        scoreHistory: { 'song.0': { EZ: [[2024, [[1, [[15, [[36000000, [99.5, 1000000, 1]]]]]]]]] } },
-    }))
-    const details = ScoreHistory.toScoreDetails(history.scoreHistory['song.0'].EZ)
+        scoreHistory: { [songId]: { EZ: [[2024, [[1, [[15, [[36000000, [99.5, 1000000, 1]]]]]]]]] } },
+    })
+    const records = history.scoreHistory[songId].EZ
+    assert.ok(records)
+    const details = ScoreHistory.toScoreDetails(records)
     assert.equal(details.length, 1)
     /**b19 展示流程：展开 -> 取日期 -> 按来源时区格式化 */
     assert.equal(

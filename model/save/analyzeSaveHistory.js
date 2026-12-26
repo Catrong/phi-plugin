@@ -55,6 +55,7 @@ function toDate(value) {
  * @returns {{date: Date | null, value: any}[]}
  */
 function valueSeriesEntries(source) {
+  /** @type {[Date, number | number[]][]} */
   const list = Array.isArray(source?.data) ? source.data : [];
   return list.map((item) => ({ date: toDate(item[0]), value: item[1] }));
 }
@@ -66,7 +67,9 @@ function valueSeriesEntries(source) {
  */
 function scoreSeriesEntries(source) {
   if (!Array.isArray(source?.data)) return [];
-  return source.data.map(([date, detail]) => {
+  /** @type {[Date, [number, number, number]][]} */
+  const records = source.data;
+  return records.map(([date, detail]) => {
     const item = Array.isArray(detail) ? detail : [];
     return { date: toDate(date), acc: toNumber(item[0]), score: toNumber(item[1]), fc: Boolean(item[2]) };
   });

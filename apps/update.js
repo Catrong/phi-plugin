@@ -39,10 +39,12 @@ export class phiupdate extends phiPluginBase {
             rule: [
                 {
                     reg: `^[/#](pgr|PGR|屁股肉|phi|Phi|(${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(强制|qz)?(更新|gx)$`,
+                    masterOnly: updateMessages.update.noPermission,
                     fnc: "update",
                 },
                 {
                     reg: `^[#/](pgr|PGR|屁股肉|phi|Phi|(${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(下载|更新|gx|down|up)\\s*(曲绘|ill)$`,
+                    masterOnly: updateMessages.ill_update.noPermission,
                     fnc: "ill_update",
                 },
             ],
@@ -54,10 +56,6 @@ export class phiupdate extends phiPluginBase {
      * @returns
      */
     async update() {
-        if (!this.e.isMaster) {
-            sendMessage(this.e, updateMessages.update.noPermission)
-            return false;
-        }
 
         /** 检查是否正在更新中 */
         if (uping) {
@@ -168,10 +166,6 @@ export class phiupdate extends phiPluginBase {
      * @returns
      */
     async ill_update() {
-        if (!this.e.isMaster) {
-            sendMessage(this.e, updateMessages.ill_update.noPermission)
-            return false;
-        }
 
         /** 检查是否正在更新中 */
         if (uping) {

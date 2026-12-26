@@ -3,16 +3,19 @@
         "group": "绑定",
         "list": [
             {
+                "command": "session.bind",
                 "title": "/bind",
                 "eg": "/bind <sessionToken|qrcode>",
                 "desc": "绑定你的 sessionToken<br>eg1: /bind abcdefghijklmnopqrstuvwxy<br>eg2: /bind qrcode"
             },
             {
+                "command": "session.unbind",
                 "title": "/unbind",
                 "eg": "/unbind",
                 "desc": "仅清除当前 Bot 本地保存的 sessionToken、API ID、存档和历史，不修改 API 平台绑定；需要二次确认<br>eg: /unbind"
             },
             {
+                "command": "help.tkhelp",
                 "title": "/tk help",
                 "eg": "/tk help",
                 "desc": "获取 sessionToken 相关帮助文档"
@@ -23,16 +26,24 @@
         "group": "查询 & 统计",
         "list": [
             {
+                "command": "session.update",
                 "title": "/update",
                 "eg": "/update",
                 "desc": "更新 Bot 端存储的成绩，/pgr 也可以自动更新<br>eg: /update"
             },
             {
                 "title": "/pgr",
-                "eg": "/pgr [背景(可选)]",
+                "eg": "/pgr [背景] [-id 用户ID]",
                 "desc": "获取 B30 成绩图，在主题为⌈默认⌋或⌈雪花⌋时可以选择背景曲绘<br>eg1: /pgr    eg2: /pgr df"
             },
             {
+                "command": "b19.analysis",
+                "title": "/analysis",
+                "eg": "/analysis",
+                "desc": "分析本人存档的谱面标签，需要启用成绩统计 API。"
+            },
+            {
+                "command": "b19.p30",
                 "title": "/p30",
                 "eg": "/p30 [背景(可选)]",
                 "desc": "获取 P30 成绩图，在主题不为⌈默认⌋或⌈雪花⌋时可以选择背景曲绘<br>eg1: /P30    eg2: /p30 df"
@@ -43,11 +54,13 @@
                 "desc": "获取 B30 成绩图<br>eg1: 杠批比三零<br>eg2: 杠批B99"
             },
             {
+                "command": "user.info",
                 "title": "/info",
                 "eg": "/info [背景(可选)]",
                 "desc": "获取你的个人统计信息<br>eg1: /info    eg2: /info df"
             },
             {
+                "command": "b19.singlescore",
                 "title": "/score",
                 "eg": "/score <曲目> [-dif 难度] [-or acc|score|fc|time] [-unrank]",
                 "desc": "获取单曲成绩<br>eg: /score df<br>API用户默认展示最高难度排名成绩，使用 -unrank 参数可关闭该功能，-dif 参数可指定排名难度，-or 参数可指定排序方式；eg: /score df -dif IN -or acc"
@@ -58,6 +71,7 @@
                 "desc": "获取指定范围内的成绩统计图<br>eg1: /lvsco 15+<br>eg2: /lvsco 14 IN HD<br>eg3: /lvsco 12-15 IN AT"
             },
             {
+                "command": "b19.chap",
                 "title": "/chap",
                 "eg": "/chap <章节名称>",
                 "desc": "查询章节成绩，/chap help 可以获取支持的章节名称<br>eg: /chap c0"
@@ -68,16 +82,19 @@
                 "desc": "查询定数成绩表，可以指定版本号，支持版本标签或版本数<br>eg: /ahv 15 -v 3.5.1<br>eg2: /ahv 15 -v 99"
             },
             {
+                "command": "theoryTable.theoryTable",
                 "title": "/理论分表",
                 "eg": "/理论分表 [-v 版本]",
                 "desc": "查看指定版本的理论RKS分表：取该版本定数最高的谱面按满分成绩模拟计算理论RKS（3.11.0起为P3+B27算法，之前为P1+B19旧算法），不依赖存档，结果为模拟数据<br>eg1: /理论分表<br>eg2: /理论分表 -v 3.10.0"
             },
             {
+                "command": "user.list",
                 "title": "/list",
                 "eg": "/list [-dif 定数范围] [-acc ACC范围] [难度等级] [评级]",
                 "desc": "列出所有匹配的成绩<br>eg: /list -dif 11.1-12.2 -acc 98.5-100 IN FC"
             },
             {
+                "command": "user.hisb30",
                 "title": "/hisb30",
                 "eg": "/hisb30",
                 "desc": "根据历史记录计算B30变化情况<br>eg: /hisb30"
@@ -88,8 +105,9 @@
                 "desc": "显示指定数量的成绩图，可以选择仅phi（p30），仅1good（x30），仅fc（fc30）<br>eg: /b60 /p30 /x30 /fc30"
             },
             {
+                "command": "b19.lmtAcc",
                 "title": "/lmtacc",
-                "eg": "/lmtacc <0-100>",
+                "eg": "/lmtacc <准确率，须大于 0 且不超过 100>",
                 "desc": "计算筛去小于输入的acc值的成绩后的玩家RKS值 <br>eg: /lmtacc 98.5"
             },
             {
@@ -108,6 +126,7 @@
                 "desc": "获取推分（使游戏内显示数值+0.01）建议<br>eg: /suggest 15 F"
             },
             {
+                "command": "user.data",
                 "title": "/data",
                 "eg": "/data",
                 "desc": "获取 data 数量<br>eg: /data"
@@ -128,21 +147,25 @@
                 "desc": "查询rks排名<br>eg1: /rankfind 16.1"
             },
             {
+                "command": "phisong.song",
                 "title": "/song",
                 "eg": "/song <曲目> [-comment] [-p <页码>]",
                 "desc": "查询曲目图鉴，-comment 展示评论，-p 选择评论页数<br>eg: /song 996<br>eg: /song 996 -p 2"
             },
             {
+                "command": "chart.chart",
                 "title": "/chart",
                 "eg": "/chart <曲名> <难度>",
                 "desc": "查询谱面详情"
             },
             {
+                "command": "chart.tag",
                 "title": "/tag",
                 "eg": "/tag <曲名> <难度>",
                 "desc": "查看谱面标签，标签可选项见回复说明，难度默认为IN<br>eg: /tag df IN"
             },
             {
+                "command": "chart.settag",
                 "title": "/settag",
                 "eg": "/settag <曲名> <难度> <标签>",
                 "desc": "为谱面添加标签给谱面打标签，推荐先使用/tag查询标签列表，难度默认为IN<br>eg: /settag df IN 底力"
@@ -153,41 +176,49 @@
                 "desc": "评论曲目，难度默认为IN<br>eg: /cmt 996 HD<br>好玩"
             },
             {
+                "command": "phisong.myComment",
                 "title": "/mycmt",
                 "eg": "/mycmt",
                 "desc": "查看自己的云端评论"
             },
             {
+                "command": "phisong.recallComment",
                 "title": "/recmt",
                 "eg": "/recmt <评论ID>",
                 "desc": "查看并确认是否删评，仅发送者和主人权限，云端仅可以删除自己的评论"
             },
             {
+                "command": "phisong.table",
                 "title": "/table",
                 "eg": "/table <定数> [-v <版本号|verCode>]",
                 "desc": "查询定数表，可以指定版本号，支持版本标签或版本数<br>eg: /table 15 -v 3.5.1<br>eg2: /table 15 -v 99"
             },
             {
+                "command": "phisong.ill",
                 "title": "/ill",
                 "eg": "/ill <曲目>",
                 "desc": "查询曲目曲绘<br>eg: /ill 996"
             },
             {
+                "command": "phisong.randmic",
                 "title": "/rand",
                 "eg": "/rand [定数] [难度]",
                 "desc": "随机谱面<br>eg1: /rand 13+<br>eg2: /rand 15-<br>eg3: /rand 14-16 AT"
             },
             {
+                "command": "phisong.randClg",
                 "title": "/randclg",
                 "eg": "/randclg [课题总值] [难度] ([曲目定数范围])",
                 "desc": "随机课题<br>eg1: /randclg 40+ IN<br>eg2: /rand 40 (IN 13-15)<br>eg3: /rand 40-48 AT IN (15+)"
             },
             {
+                "command": "phisong.search",
                 "title": "/search",
                 "eg": "/search [bpm N-N] [dif N-N] [cmb N-N]",
                 "desc": "查询符合条件的曲目，建议私聊使用<br>eg1: /search bpm 300<br>eg2: /search bpm 1-300 dif 15"
             },
             {
+                "command": "phisong.alias",
                 "title": "/alias",
                 "eg": "/alias <id或别名>",
                 "desc": "查询歌曲别名<br>eg1: /alias 996<br>eg2: /alias AnotherMe.DAAN"
@@ -198,6 +229,7 @@
                 "desc": "计算等效rks<br>eg: /com 15.9 99.50"
             },
             {
+                "command": "phisong.tips",
                 "title": "/tips",
                 "eg": "/tips",
                 "desc": "随机tips"
@@ -258,6 +290,7 @@
                 "desc": "将当前 Bot 平台账号绑定到已有 phi-api 查分账号<br>eg: /bind 123456"
             },
             {
+                "command": "apiSetting.setApiToken",
                 "title": "/setApiToken",
                 "eg": "/setApiToken <新Token>",
                 "desc": "设置或更新 phi-api 的 API Token，需要本地已绑定 Phigros SSTK"
@@ -268,16 +301,19 @@
                 "desc": "查看 phi-api 账号当前绑定的全部平台账号，需要 Phigros SSTK 权限"
             },
             {
+                "command": "apiSetting.auth",
                 "title": "/auth",
                 "eg": "/auth <API Token>",
                 "desc": "使用 API Token 验证账号并获取、保存对应的 Phigros SSTK，请注意保护返回的凭据"
             },
             {
+                "command": "apiSetting.apiset",
                 "title": "/apiset",
                 "eg": "/apiset [设置项] [开|关]",
                 "desc": "查看或修改数据收集、排行榜、数据聚合、PlayerId 搜索和 UserId 搜索权限<br>eg: /apiset 排行榜 关"
             },
             {
+                "command": "apiSetting.clearApiData",
                 "title": "/clearApiData",
                 "eg": "/clearApiData",
                 "desc": "永久注销 phi-api 账号并清除云端数据，需要 Phigros SSTK 权限及二次确认"
@@ -293,6 +329,7 @@
                 "desc": "开字母小游戏<br>eg1: /第一个996 /n1.df<br>eg2:/开 A /open A"
             },
             {
+                "command": "guessGame.start",
                 "title": "/guess",
                 "eg": "/guess (直接回答) /ans",
                 "desc": "猜曲绘，回答直接发曲目，识别后 Bot 会回复正确与否"
@@ -308,41 +345,43 @@
                 "desc": "弗一把猜歌，每次猜测都会对比曲目属性，逐步逼近正确答案<br>eg1: /friberg<br>eg2: /弗一把 IN 14+<br>eg3: /fib 14.3"
             },
             {
+                "command": "money.theme",
                 "title": "/theme",
                 "eg": "/theme [0-3]",
                 "desc": "切换主题，作用于 pgr update list task<br>0：默认&ensp;&ensp;&ensp;1：寒冬<br>2：使一颗心免于哀伤<br>3：大师赛2eg: /theme 1"
             },
             {
+                "command": "market.market",
                 "title": "/market",
                 "eg": "/market | /market list [关键词] [页码] | /market detail <slug>",
                 "desc": "浏览主题市场目录和主题详情，目录支持关键词筛选与分页"
             },
             {
+                "command": "setting.showUserSetting",
                 "title": "/myset",
                 "eg": "/myset <字段> <值>",
                 "desc": "查看和修改设置，值支持使用序号选择<br>eg: /myset theme 1"
             },
             {
+                "command": "money.sign",
                 "title": "/sign",
                 "eg": "/sign",
                 "desc": "签到打卡获取 Notes 和任务卡片<br>eg: /sign"
             },
             {
-                "title": "/send",
-                "eg": "/send @ <N>",
-                "desc": "用于 Notes 转账，会从中扣除部分<br>eg: /send @xx 520"
-            },
-            {
+                "command": "money.tasks",
                 "title": "/task",
                 "eg": "/task",
                 "desc": "查看自己的任务<br>eg: /task"
             },
             {
+                "command": "money.retask",
                 "title": "/retask",
                 "eg": "/retask",
                 "desc": "花费 20Notes 重置自己的任务，每日 /sign 可视为一次 /retask ，每日第一次 retask 免费<br>eg: /retask"
             },
             {
+                "command": "money.jrrp",
                 "title": "/jrrp",
                 "eg": "/jrrp",
                 "desc": "查询今日人品；仅供娱乐嗷！"
@@ -377,16 +416,19 @@
         "auth": "master",
         "list": [
             {
+                "command": "setting.set",
                 "title": "/set",
                 "eg": "/set<功能><参数>",
                 "desc": "修改设置，建议先/set查看功能名称，没有空格"
             },
             {
+                "command": "manage.backup",
                 "title": "/backup",
                 "eg": "/backup [back]",
                 "desc": "备份存档文件，+ back 发送该备份文件，自动保存在 /phi-plugin/backup/ 目录下"
             },
             {
+                "command": "manage.restore",
                 "title": "/restore",
                 "eg": "/restore",
                 "desc": "从备份中还原，不会丢失已有数据，需要将文件放在 /phi-plugin/backup/ 目录下"
@@ -402,6 +444,7 @@
                 "desc": "删除某一歌曲的别名<br>eg: /delnick 福报"
             },
             {
+                "command": "manage.restartpu",
                 "title": "/repu",
                 "eg": "/repu",
                 "desc": "重启puppeteer，仅支持最新版喵崽"
@@ -417,36 +460,43 @@
                 "desc": "更新本插件"
             },
             {
+                "command": "manage.get",
                 "title": "/get",
                 "eg": "/get <名次>",
                 "desc": "获取排行榜上某一名次的sessionToken"
             },
             {
+                "command": "manage.del",
                 "title": "/del",
                 "eg": "/del <sessionToken>",
                 "desc": "禁用某一sessionToken"
             },
             {
+                "command": "manage.allow",
                 "title": "/allow",
                 "eg": "/allow <sessionToken>",
                 "desc": "恢复某一sessionToken"
             },
             {
+                "command": "manage.ban",
                 "title": "/ban",
                 "eg": "/ban <功能>",
                 "desc": "禁用某一类功能"
             },
             {
+                "command": "manage.unban",
                 "title": "/unban",
                 "eg": "/unban <功能>",
                 "desc": "恢复使用某一类功能\n可选参数: all help bind b19 wb19 song ranklist fnc tipgame guessgame ltrgame fribgame sign setting dan"
             },
             {
+                "command": "apiSetting.updateUserToken",
                 "title": "/updateUserToken",
                 "eg": "/updateUserToken",
                 "desc": "将当前 Bot 保存的用户 sessionToken 批量同步到 phi-api"
             },
             {
+                "command": "apiSetting.updateComment",
                 "title": "/updateComment",
                 "eg": "/updateComment",
                 "desc": "将当前 Bot 保存的本地评论批量同步到 phi-api"

@@ -1,11 +1,11 @@
+import { gameKey } from '../components/command/context.js'
+import { denyAccess } from '../components/command/executeCommand.js'
 import Config from '../components/Config.js';
 import guessTips from './guessGame/guessTips.js';
 import guessLetter from './guessGame/guessLetter.js';
 import guessIll from './guessGame/guessIll.js';
 import frib19 from './guessGame/frib19.js';
-import getBanGroup from '../model/user/getBanGroup.js';
 import phiPluginBase from '../components/baseClass.js';
-import logger from '../components/Logger.js';
 import { sendMessage } from '../model/render/message.js';
 import { guessGameMessages } from '../model/render/messages.js';
 
@@ -18,12 +18,13 @@ import { guessGameMessages } from '../model/render/messages.js';
  * 每个游戏名都放在独立捕获组里，start 取第一个命中的捕获组作为游戏名，
  * 参数只作用于所属游戏，不会互相串味。
  */
-let games = [
+const gamePatterns = [
     '(提示猜曲|tipgame)',
     '(ltr|letter|开字母).*',
     '(guess|猜曲绘)(?:\\s*\\-[lL]\\s*\\d+)?',
     '(弗一把|(?:[Ff][Rr][Ii][Bb][Ee][Rr][Gg])|(?:[Ff][Ii][Bb])|(?:[Ff][Rr][Ii]))(?:\\s*(?:(?:[Ee][Zz]|[Hh][Dd]|[Ii][Nn]|[Aa][Tt])(?:\\s*\\d+(?:\\.\\d+)?\\s*\\+?)?|\\d+(?:\\.\\d+)?\\s*\\+?))?',
-].join('|')
+]
+const games = gamePatterns.join('|')
 
 /**@import {botEvent} from '../components/baseClass.js' */
 
@@ -35,7 +36,9 @@ let games = [
  * 进行中的游戏列表
  * @type {GameList}
  */
-let gameList = {}
+const gameList = {}
+/** @type {Set<string>} */
+const starting = new Set()
 
 export class phiGames extends phiPluginBase {
     constructor() {
@@ -76,41 +79,42 @@ export class phiGames extends phiPluginBase {
      * @returns 
      */
     async start(e) {
-        const head = Config.getUserCfg('config', 'cmdhead')
-        /** games 中每个游戏名都是独立捕获组，取第一个命中的捕获组即为本次游戏名 */
-        const matched = String(e.msg ?? '').match(new RegExp(`^[#/](${head})(\\s*)(?:${games})$`))
-        const msg = matched?.slice(3).find(value => value !== undefined) ?? ''
+        const matched = this.matchCommand('start', e)
+        const msg = matched?.slice(-gamePatterns.length).find(value => value !== undefined) ?? ''
         if (!e.group_id) {
-            sendMessage(e, guessGameMessages.start.groupOnly, { at: true })
+            await sendMessage(e, guessGameMessages.start.groupOnly, { at: true })
             return false
         }
-        if (gameList[e.group_id]) {
-            sendMessage(e, guessGameMessages.start.otherGameRunning(), { at: true })
+        const key = gameKey(e)
+        if (gameList[key] || starting.has(key)) {
+            await sendMessage(e, guessGameMessages.start.otherGameRunning(), { at: true })
             return false
         }
         if (!msg) {
             return false
         }
-        /** 弗一把的英文别名大小写不敏感 */
-        const gameName = msg.toLowerCase()
+        starting.add(key)
+        try {
+            return await this.startGame(e, msg.toLowerCase())
+        } finally {
+            starting.delete(key)
+        }
+    }
+
+    /** @param {botEvent} e @param {string} gameName */
+    async startGame(e, gameName) {
         switch (gameName) {
             case "tipgame":
             case "提示猜曲": {
 
-                if (await getBanGroup.get(e, 'tipgame')) {
-                    sendMessage(e, guessGameMessages.start.banned, { at: true })
-                    return false
-                }
+                if (await denyAccess(e, 'tipgame', guessGameMessages.start.banned)) return true
 
                 return await guessTips.start(e, gameList)
             }
             case "guess":
             case "猜曲绘": {
 
-                if (await getBanGroup.get(e, 'guessgame')) {
-                    sendMessage(e, guessGameMessages.start.banned, { at: true })
-                    return false
-                }
+                if (await denyAccess(e, 'guessgame', guessGameMessages.start.banned)) return true
 
                 return await guessIll.start(e, gameList)
             }
@@ -119,20 +123,14 @@ export class phiGames extends phiPluginBase {
             case "fib":
             case "fri": {
 
-                if (await getBanGroup.get(e, 'fribgame')) {
-                    sendMessage(e, guessGameMessages.start.banned, { at: true })
-                    return false
-                }
+                if (await denyAccess(e, 'fribgame', guessGameMessages.start.banned)) return true
 
                 return await frib19.start(e, gameList)
             }
             default: {
                 if (gameName.startsWith("ltr") || gameName.startsWith("letter") || gameName.startsWith("开字母")) {
 
-                    if (await getBanGroup.get(e, 'ltrgame')) {
-                        sendMessage(e, guessGameMessages.start.banned, { at: true })
-                        return false
-                    }
+                    if (await denyAccess(e, 'ltrgame', guessGameMessages.start.banned)) return true
 
                     return await guessLetter.start(e, gameList)
                 }
@@ -149,10 +147,10 @@ export class phiGames extends phiPluginBase {
      */
     async reveal(e) {
         if (!e.isGroup || !e.group_id) {
-            sendMessage(e, guessGameMessages.reveal.groupOnly, { at: true })
+            await sendMessage(e, guessGameMessages.reveal.groupOnly, { at: true })
             return false
         }
-        switch (gameList[e.group_id]?.gameType) {
+        switch (gameList[gameKey(e)]?.gameType) {
             case "guessLetter": {
                 return await guessLetter.reveal(e, gameList)
             }
@@ -176,21 +174,17 @@ export class phiGames extends phiPluginBase {
         if (!e.group_id) {
             return false
         }
-        switch (gameList[e.group_id]?.gameType) {
+        switch (gameList[gameKey(e)]?.gameType) {
             case "guessTips": {
-                logger.info(`[phi-games][guess][tips] ${e.msg}`)
                 return await guessTips.guess(e, gameList)
             }
             case "guessLetter": {
-                logger.info(`[phi-games][guess][letter] ${e.msg}`)
                 return await guessLetter.guess(e, gameList)
             }
             case "guessIll": {
-                logger.info(`[phi-games][guess][ill] ${e.msg}`)
                 return await guessIll.guess(e, gameList)
             }
             case "frib19": {
-                logger.info(`[phi-games][guess][frib] ${e.msg}`)
                 return await frib19.guess(e, gameList)
             }
             default: {
@@ -209,7 +203,7 @@ export class phiGames extends phiPluginBase {
         if (!e.group_id) {
             return false
         }
-        switch (gameList[e.group_id]?.gameType) {
+        switch (gameList[gameKey(e)]?.gameType) {
             case "guessTips": {
                 return await guessTips.getTip(e, gameList)
             }
@@ -232,7 +226,7 @@ export class phiGames extends phiPluginBase {
         if (!e.group_id) {
             return false
         }
-        switch (gameList[e.group_id]?.gameType) {
+        switch (gameList[gameKey(e)]?.gameType) {
             case "guessTips": {
                 return await guessTips.ans(e, gameList)
             }
@@ -246,7 +240,7 @@ export class phiGames extends phiPluginBase {
                 return await frib19.ans(e, gameList)
             }
             default: {
-                sendMessage(e, guessGameMessages.ans.noneRunning)
+                await sendMessage(e, guessGameMessages.ans.noneRunning)
                 return false
             }
         }

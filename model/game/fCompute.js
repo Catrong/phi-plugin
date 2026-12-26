@@ -48,9 +48,9 @@ export default class fCompute {
 
     /**
      * 计算谱面的越级线（acc百分比阈值）
-     * @param {number} drag 谱面Drag数
-     * @param {number} flick 谱面Flick数
-     * @param {number} combo 谱面总物量
+     * @param {number | undefined} drag 谱面Drag数
+     * @param {number | undefined} flick 谱面Flick数
+     * @param {number | undefined} combo 谱面总物量
      * @param {boolean} withFlick 是否计入Flick
      * @returns {number} 越级线，成绩acc低于该值判定为越级
      */

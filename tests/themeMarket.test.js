@@ -551,7 +551,7 @@ test('market command falls back to local custom themes when API is disabled or u
     })
     /** API 开关同时作用于配置值与运行时状态（主题市场读的是后者） */
     const originalApiState = autoSeekApi.openPhiPluginApi
-    const setApiEnabled = (value) => {
+    const setApiEnabled = (/** @type {boolean} */ value) => {
         apiEnabled = value
         autoSeekApi.openPhiPluginApi = value
     }

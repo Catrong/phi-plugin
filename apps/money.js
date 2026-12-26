@@ -3,7 +3,6 @@ import path from 'path'
 import Config from '../components/Config.js'
 import send from '../model/render/send.js'
 import getNotes from '../model/user/getNotes.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import getInfo from '../model/game/getInfo.js'
 import readFile from '../model/filesystem/getFile.js'
 import { infoPath } from '../model/filesystem/path.js'
@@ -84,14 +83,20 @@ export class phimoney extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/]?(${Config.getUserCfg('config', 'cmdhead')})(\\s*)(sign|sign in|签到|打卡)$`,
+                    access: { feature: 'sign', denied: moneyMessages.sign.banned },
+                    writesUserData: true,
                     fnc: 'sign'
                 },
                 {
                     reg: `^[#/]?(${Config.getUserCfg('config', 'cmdhead')})(\\s*)(task|我的任务)$`,
+                    access: { feature: 'tasks', denied: moneyMessages.tasks.banned },
+                    writesUserData: true,
                     fnc: 'tasks'
                 },
                 {
                     reg: `^[#/]?(${Config.getUserCfg('config', 'cmdhead')})(\\s*)(retask|刷新任务)$`,
+                    access: { feature: 'retask', denied: moneyMessages.retask.banned },
+                    writesUserData: true,
                     fnc: 'retask'
                 },
                 // {
@@ -100,10 +105,13 @@ export class phimoney extends phiPluginBase {
                 // },
                 {
                     reg: `^[#/]?(${Config.getUserCfg('config', 'cmdhead')})(\\s*)(theme)(\\s*)[0-9]+$`,
+                    access: { feature: 'theme', denied: moneyMessages.theme.banned },
+                    writesUserData: true,
                     fnc: 'theme'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(jrrp|今日人品)$`,
+                    access: { feature: 'jrrp', denied: moneyMessages.jrrp.banned },
                     fnc: 'jrrp'
                 },
             ]
@@ -116,11 +124,6 @@ export class phimoney extends phiPluginBase {
      * @param {botEvent} e
      */
     async sign(e) {
-
-        if (await getBanGroup.get(e, 'sign')) {
-            sendMessage(e, moneyMessages.sign.banned, { at: true })
-            return false
-        }
 
         let data = await getNotes.getNotesData(e.user_id)
         let last_sign = new Date(data.sign_in)
@@ -147,13 +150,13 @@ export class phimoney extends phiPluginBase {
             if (!Array.isArray(data.sign_history)) data.sign_history = []
             if (!data.sign_history.includes(todayKey)) data.sign_history.push(todayKey)
 
-            getNotes.putNotesData(e.user_id, data)
+            getNotes.saveOrThrow(e.user_id, data)
         } else {
             // 兼容旧数据：已签但历史缺失时补一条，保证日历正确
             if (!Array.isArray(data.sign_history)) data.sign_history = []
             if (!data.sign_history.includes(todayKey)) {
                 data.sign_history.push(todayKey)
-                getNotes.putNotesData(e.user_id, data)
+                getNotes.saveOrThrow(e.user_id, data)
             }
         }
 
@@ -166,19 +169,19 @@ export class phimoney extends phiPluginBase {
             if (last_task < request_time) {
                 data.task_time = now_time.toISOString()
                 data.task = await randtask(e, save, [])
-                getNotes.putNotesData(e.user_id, data)
+                getNotes.saveOrThrow(e.user_id, data)
             }
         }
 
 
-        const img = await picmodle.common(e, 'sign', await picData(save, data, e));
+        const img = await picmodle.common(e, 'sign', await picData(save ?? false, data, e));
         if (signedJustNow) {
             const tips = spDateIndex !== -1
                 ? spData[spDateIndex].tips[randint(spData[spDateIndex].tips.length - 1)]
                 : `签到成功！${helloMsg(now_time, 0)}`
-            sendMessage(e, moneyMessages.sign.success(img, tips, getnum, data.money), { at: true })
+            await sendMessage(e, moneyMessages.sign.success(img, tips, getnum, data.money), { at: true })
         } else {
-            sendMessage(e, moneyMessages.sign.alreadySigned(img, fCompute.formatDate(last_sign, 'hh:mm:ss'), data.money), { at: true })
+            await sendMessage(e, moneyMessages.sign.alreadySigned(img, fCompute.formatDate(last_sign, 'hh:mm:ss'), data.money), { at: true })
         }
         return true
     }
@@ -188,11 +191,6 @@ export class phimoney extends phiPluginBase {
      * @param {botEvent} e
      */
     async retask(e) {
-
-        if (await getBanGroup.get(e, 'retask')) {
-            sendMessage(e, moneyMessages.retask.banned, { at: true })
-            return false
-        }
 
         let { save } = await send.getsave_result(e) || {}
 
@@ -219,7 +217,7 @@ export class phimoney extends phiPluginBase {
                 change_note -= 20
                 oldtask = data.task
             } else {
-                sendMessage(e, moneyMessages.retask.notEnoughNotes(data.money), { at: true })
+                await sendMessage(e, moneyMessages.retask.notEnoughNotes(data.money), { at: true })
                 return false
             }
         }
@@ -236,14 +234,14 @@ export class phimoney extends phiPluginBase {
         }
 
         if (!vis) {
-            sendMessage(e, moneyMessages.retask.allPerfect, { at: true })
+            await sendMessage(e, moneyMessages.retask.allPerfect, { at: true })
             return true
         }
 
-        getNotes.putNotesData(e.user_id, data)
+        getNotes.saveOrThrow(e.user_id, data)
 
         const img = await picmodle.common(e, 'sign', await picData(save, data, e));
-        sendMessage(e, moneyMessages.sign.image(img), { at: true });
+        await sendMessage(e, moneyMessages.sign.image(img), { at: true });
 
         return true
 
@@ -256,11 +254,6 @@ export class phimoney extends phiPluginBase {
      * @returns 
      */
     async tasks(e) {
-
-        if (await getBanGroup.get(e, 'tasks')) {
-            sendMessage(e, moneyMessages.tasks.banned, { at: true })
-            return false
-        }
 
         let { save } = await send.getsave_result(e) || {}
 
@@ -275,7 +268,7 @@ export class phimoney extends phiPluginBase {
 
         const img = await picmodle.common(e, 'sign', await picData(save, data, e));
 
-        sendMessage(e, moneyMessages.tasks.image(img), { at: true })
+        await sendMessage(e, moneyMessages.tasks.image(img), { at: true })
 
         return true
     }
@@ -372,26 +365,21 @@ export class phimoney extends phiPluginBase {
      */
     async theme(e) {
 
-        if (await getBanGroup.get(e, 'theme')) {
-            sendMessage(e, moneyMessages.theme.banned, { at: true })
-            return false
-        }
-
         const themeList = getThemeList()
         let msg = e.msg.replace(/.*?theme\s*/g, '')
         let aim = Number(msg)
         if (!Number.isInteger(aim) || aim < 0 || aim > themeList.length - 1) {
-            sendMessage(e, moneyMessages.theme.specifyTheme(themeList.length - 1), { at: true })
+            await sendMessage(e, moneyMessages.theme.specifyTheme(themeList.length - 1), { at: true })
             return false
         }
 
         const selectedTheme = themeList[aim]
         if (themeManager.getTheme(selectedTheme.id)?.marketInstalled) {
-            sendMessage(e, moneyMessages.theme.preparing(selectedTheme.id), { at: true })
+            await sendMessage(e, moneyMessages.theme.preparing(selectedTheme.id), { at: true })
             try {
                 await themeUseService.use(selectedTheme.id, { requesterId: getThemeInstallRequesterId(e) })
             } catch (error) {
-                sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
+                await sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
                 return true
             }
         }
@@ -406,11 +394,11 @@ export class phimoney extends phiPluginBase {
         }
 
         if (!getNotes.putNotesData(e.user_id, plugin_data)) {
-            sendMessage(e, moneyMessages.theme.saveFailed, { at: true })
+            await sendMessage(e, moneyMessages.theme.saveFailed, { at: true })
             return true
         }
 
-        sendMessage(e, moneyMessages.theme.success(selectedTheme.src), { at: true })
+        await sendMessage(e, moneyMessages.theme.success(selectedTheme.src), { at: true })
         return true
     }
 
@@ -421,11 +409,6 @@ export class phimoney extends phiPluginBase {
      * @returns 
      */
     async jrrp(e) {
-
-        if (await getBanGroup.get(e, 'jrrp')) {
-            sendMessage(e, moneyMessages.jrrp.banned, { at: true })
-            return false
-        }
 
         let jrrp = (await createJrrp(e)).oriData;
         let data = {
@@ -439,7 +422,7 @@ export class phimoney extends phiPluginBase {
             good: jrrp.slice(2, 6),
             bad: jrrp.slice(6, 10),
         }
-        sendMessage(e, moneyMessages.jrrp.image(await picmodle.common(e, 'jrrp', data)), { at: true })
+        await sendMessage(e, moneyMessages.jrrp.image(await picmodle.common(e, 'jrrp', data)), { at: true })
     }
 }
 
@@ -680,7 +663,7 @@ async function picData(save, plugin_data, e) {
     if (plugin_data.noticeCode < getInfo.noticeJson.code) {
         notice = getInfo.noticeJson
         plugin_data.noticeCode = getInfo.noticeJson.code
-        getNotes.putNotesData(e.user_id, plugin_data)
+        getNotes.saveOrThrow(e.user_id, plugin_data)
     }
 
     /** 任务列表（展示前 5 条） */
@@ -935,7 +918,7 @@ async function createJrrp(e) {
         }
 
         if (!getInfo.word) {
-            sendMessage(e, moneyMessages.createJrrp.unknownError, { at: true });
+            await sendMessage(e, moneyMessages.createJrrp.unknownError, { at: true });
             logger.error('jrrp获取词库失败，getInfo.word未定义！');
             throw new Error('jrrp word undefined');
         }

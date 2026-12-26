@@ -5,7 +5,6 @@ import ProgressBar from "../model/render/progress-bar.js";
 import { USER_API_SETTING_META, USER_API_SETTING_OPTIONS } from '../model/game/constNum.js'
 import picmodle from '../model/render/picmodle.js'
 import getInfo from '../model/game/getInfo.js'
-import getBanGroup from '../model/user/getBanGroup.js'
 import getComment from '../model/game/getComment.js'
 import phiPluginBase from '../components/baseClass.js'
 import logger from '../components/Logger.js'
@@ -108,30 +107,33 @@ export class phihelp extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*setApiToken[\\s\\S]*$`,
+                    access: { feature: 'setApiToken', denied: apiSettingMessages.setApiToken.banned },
                     fnc: 'setApiToken'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*(tkls|lstk)$`,
+                    access: { feature: 'tokenList', denied: apiSettingMessages.tokenList.banned },
                     fnc: 'tokenList'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*auth.*$`,
+                    access: { feature: 'auth', denied: apiSettingMessages.auth.banned },
                     fnc: 'auth'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*clearApiData$`,
+                    access: { feature: 'clearApiData', denied: apiSettingMessages.clearApiData.banned },
+                    confirm: 'confirmClearApiData',
                     fnc: 'clearApiData'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*updateHistory$`,
-                    fnc: 'updateHistory'
-                },
-                {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*updateUserToken$`,
+                    masterOnly: apiSettingMessages.updateUserToken.noPermission,
                     fnc: 'updateUserToken'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*updateComment$`,
+                    masterOnly: apiSettingMessages.updateComment.noPermission,
                     fnc: 'updateComment'
                 },
                 {
@@ -150,15 +152,15 @@ export class phihelp extends phiPluginBase {
     async checkApiEnabled(e) {
         const access = await getApiAccessState(e)
         if (!access.globalEnabled) {
-            sendMessage(e, apiSettingMessages.access.notConnected, { at: true })
+            await sendMessage(e, apiSettingMessages.access.notConnected, { at: true })
             return false
         }
         if (!access.capabilityEnabled) {
-            sendMessage(e, apiSettingMessages.access.capabilityDisabled, { at: true })
+            await sendMessage(e, apiSettingMessages.access.capabilityDisabled, { at: true })
             return false
         }
         if (!access.userEnabled) {
-            sendMessage(e, apiSettingMessages.access.userDisabled, { at: true })
+            await sendMessage(e, apiSettingMessages.access.userDisabled, { at: true })
             return false
         }
         return true
@@ -172,11 +174,6 @@ export class phihelp extends phiPluginBase {
 
         const credentials = UserCredentials.fromEvent(e)
 
-        if (await getBanGroup.get(e, 'setApiToken')) {
-            sendMessage(e, apiSettingMessages.setApiToken.banned, { at: true })
-            return false
-        }
-
         if (!await this.checkApiEnabled(e)) {
             return false
         }
@@ -184,24 +181,24 @@ export class phihelp extends phiPluginBase {
         const sessionToken = await credentials.getSessionToken()
 
         if (!sessionToken) {
-            sendMessage(e, apiSettingMessages.setApiToken.noLocalTk, { at: true })
+            await sendMessage(e, apiSettingMessages.setApiToken.noLocalTk, { at: true })
             return false
         }
 
         let apiToken = e.msg.replace(/^[#/].*?setApiToken\s*\n?/, '')
         if (!apiToken) {
-            sendMessage(e, apiSettingMessages.setApiToken.specifyToken(), { at: true })
+            await sendMessage(e, apiSettingMessages.setApiToken.specifyToken(), { at: true })
             return true
         }
         if (/[\s\x00-\x1F\x7F'"\\]/.test(apiToken)) {
-            sendMessage(e, apiSettingMessages.setApiToken.invalidToken, { at: true })
+            await sendMessage(e, apiSettingMessages.setApiToken.invalidToken, { at: true })
             return false
         }
         const setTokenResult = await credentials.setApiToken(apiToken)
         if (!setTokenResult) {
             return false
         }
-        sendMessage(e, apiSettingMessages.setApiToken.success(apiToken), { at: true })
+        await sendMessage(e, apiSettingMessages.setApiToken.success(apiToken), { at: true })
 
 
         return true
@@ -214,18 +211,13 @@ export class phihelp extends phiPluginBase {
      */
     async tokenList(e) {
         const credentials = UserCredentials.fromEvent(e)
-        if (await getBanGroup.get(e, 'tokenList')) {
-            sendMessage(e, apiSettingMessages.tokenList.banned, { at: true })
-            return false
-        }
-
         if (!await this.checkApiEnabled(e)) {
             return false
         }
 
         const sessionToken = await credentials.getSessionToken()
         if (!sessionToken) {
-            sendMessage(e, apiSettingMessages.tokenList.noLocalTk, { at: true })
+            await sendMessage(e, apiSettingMessages.tokenList.noLocalTk, { at: true })
             return;
         }
         const tokenList = await credentials.listPlatformBindings()
@@ -235,7 +227,7 @@ export class phihelp extends phiPluginBase {
 
         const currentPlatform = await credentials.platformParams()
 
-        sendMessage(e, apiSettingMessages.tokenList.list(tokenList.platform_data, currentPlatform), { at: true })
+        await sendMessage(e, apiSettingMessages.tokenList.list(tokenList.platform_data, currentPlatform), { at: true })
 
         return true
     }
@@ -249,24 +241,19 @@ export class phihelp extends phiPluginBase {
 
         const credentials = UserCredentials.fromEvent(e)
 
-        if (await getBanGroup.get(e, 'auth')) {
-            sendMessage(e, apiSettingMessages.auth.banned, { at: true })
-            return false
-        }
-
         if (!await this.checkApiEnabled(e)) {
             return false
         }
 
         let apiToken = e.msg.replace(/^[#/].*?auth\s*/, '')
         if (/[\s\x00-\x1F\x7F'"\\]/.test(apiToken)) {
-            sendMessage(e, apiSettingMessages.auth.invalidToken, { at: true })
+            await sendMessage(e, apiSettingMessages.auth.invalidToken, { at: true })
             return false
         }
 
         const apiId = await credentials.getApiId()
         if (!apiId) {
-            sendMessage(e, apiSettingMessages.auth.noApiId, { at: true })
+            await sendMessage(e, apiSettingMessages.auth.noApiId, { at: true })
             return;
         }
         const sessionToken = await credentials.authenticateApiToken(apiToken)
@@ -274,7 +261,7 @@ export class phihelp extends phiPluginBase {
             return false
         }
 
-        sendMessage(e, apiSettingMessages.auth.success(sessionToken.token), { at: true })
+        await sendMessage(e, apiSettingMessages.auth.success(sessionToken.token), { at: true })
 
         return true
     }
@@ -286,46 +273,39 @@ export class phihelp extends phiPluginBase {
      */
     async clearApiData(e) {
         const credentials = UserCredentials.fromEvent(e)
-        if (await getBanGroup.get(e, 'clearApiData')) {
-            sendMessage(e, apiSettingMessages.clearApiData.banned, { at: true })
-            return false
-        }
-
         if (!await this.checkApiEnabled(e)) {
             return false
         }
 
         const sessionToken = await credentials.getSessionToken()
         if (!sessionToken) {
-            sendMessage(e, apiSettingMessages.clearApiData.needSstk, { at: true })
+            await sendMessage(e, apiSettingMessages.clearApiData.needSstk, { at: true })
             return false;
         }
 
         this.setContext('confirmClearApiData', false, 30, apiSettingMessages.clearApiData.timeout.text)
-        sendMessage(e, apiSettingMessages.clearApiData.confirm, { at: true })
+        await sendMessage(e, apiSettingMessages.clearApiData.confirm, { at: true })
 
         return true
     }
 
     async confirmClearApiData() {
         const e = this.e
+        this.finish('confirmClearApiData', false)
         const credentials = UserCredentials.fromEvent(e)
         if (e.msg.replace(/\s/g, '') !== '确认') {
-            sendMessage(e, apiSettingMessages.confirmClearApiData.cancelled, { at: true })
-            this.finish('confirmClearApiData', false)
+            await sendMessage(e, apiSettingMessages.confirmClearApiData.cancelled, { at: true })
             return true
         }
 
         const sessionToken = await credentials.getSessionToken()
         if (!sessionToken) {
-            sendMessage(e, apiSettingMessages.clearApiData.needSstk, { at: true })
-            this.finish('confirmClearApiData', false)
+            await sendMessage(e, apiSettingMessages.clearApiData.needSstk, { at: true })
             return false
         }
 
         const clearResult = await credentials.deleteApiAccount()
         if (!clearResult) {
-            this.finish('confirmClearApiData', false)
             return false
         }
 
@@ -335,8 +315,7 @@ export class phihelp extends phiPluginBase {
             logger.warn('[phi-plugin] phi-api 账号已注销，但本地 API 缓存清理失败', err)
         }
 
-        sendMessage(e, apiSettingMessages.confirmClearApiData.cleared, { at: true })
-        this.finish('confirmClearApiData', false)
+        await sendMessage(e, apiSettingMessages.confirmClearApiData.cleared, { at: true })
 
         return true
     }
@@ -346,17 +325,13 @@ export class phihelp extends phiPluginBase {
      * @returns 
      */
     async updateUserToken(e) {
-        if (!e.isMaster) {
-            sendMessage(e, apiSettingMessages.updateUserToken.noPermission)
-            return false;
-        }
 
         if (!await this.checkApiEnabled(e)) {
             return false
         }
 
         /**提取redis中user_id数据 */
-        sendMessage(e, apiSettingMessages.updateUserToken.extracting, { at: true })
+        await sendMessage(e, apiSettingMessages.updateUserToken.extracting, { at: true })
         console.info('\n[phi-plugin][backup] 开始提取user_token数据...')
         let bar = new ProgressBar('[phi-plugin] user_token提取中', 20)
         /**
@@ -369,7 +344,7 @@ export class phihelp extends phiPluginBase {
         user_token.push(...credentialEntries.values())
         logger.info(`[phi-plugin] 已获取 ${user_token.length} 个 user_token`)
         if (user_token.length > 1000) {
-            sendMessage(e, apiSettingMessages.updateUserToken.batchUpload(Math.ceil(user_token.length / 1000) * 5), { at: true })
+            await sendMessage(e, apiSettingMessages.updateUserToken.batchUpload(Math.ceil(user_token.length / 1000) * 5), { at: true })
             for (let i = 0; i < user_token.length; i += 1000) {
                 let batch = user_token.slice(i, i + 1000);
                 const uploadResult = await makeRequest.setUsersToken(
@@ -392,7 +367,7 @@ export class phihelp extends phiPluginBase {
             }
         }
 
-        sendMessage(e, apiSettingMessages.updateUserToken.success, { at: true })
+        await sendMessage(e, apiSettingMessages.updateUserToken.success, { at: true })
 
     }
 
@@ -402,16 +377,12 @@ export class phihelp extends phiPluginBase {
      * @returns 
      */
     async updateComment(e) {
-        if (!e.isMaster) {
-            sendMessage(e, apiSettingMessages.updateComment.noPermission)
-            return false;
-        }
 
         if (!await this.checkApiEnabled(e)) {
             return false
         }
 
-        sendMessage(e, apiSettingMessages.updateComment.uploading, { at: true })
+        await sendMessage(e, apiSettingMessages.updateComment.uploading, { at: true })
         const data = getComment.data;
 
         /**@type {import('../model/game/getComment.js').commentObject[]} */
@@ -456,7 +427,7 @@ export class phihelp extends phiPluginBase {
 
         const token = await credentials.getSessionToken()
         if (!token) {
-            sendMessage(e, apiSettingMessages.apiset.noLocalTk, { at: true })
+            await sendMessage(e, apiSettingMessages.apiset.noLocalTk, { at: true })
             return true;
         }
 
@@ -475,7 +446,7 @@ export class phihelp extends phiPluginBase {
         const normalized = rawArgs.replace(/[：:=]/g, ' ').replace(/\s+/g, ' ').trim()
         const args = normalized.split(' ')
         if (args.length < 2) {
-            sendMessage(e, apiSettingMessages.apiset.missingArgs(), { at: true })
+            await sendMessage(e, apiSettingMessages.apiset.missingArgs(), { at: true })
             return true
         }
 
@@ -484,13 +455,13 @@ export class phihelp extends phiPluginBase {
 
         const settingKey = API_USER_SETTING_KEY_ALIAS[keyInput]
         if (!settingKey) {
-            sendMessage(e, apiSettingMessages.apiset.unknownSetting(args[0]), { at: true })
+            await sendMessage(e, apiSettingMessages.apiset.unknownSetting(args[0]), { at: true })
             return true
         }
 
         const settingValue = API_USER_SETTING_BOOL_ALIAS[valueInput]
         if (settingValue === undefined) {
-            sendMessage(e, apiSettingMessages.apiset.invalidValue(args.slice(1).join(' ')), { at: true })
+            await sendMessage(e, apiSettingMessages.apiset.invalidValue(args.slice(1).join(' ')), { at: true })
             return true
         }
 
@@ -502,7 +473,7 @@ export class phihelp extends phiPluginBase {
         if (!setResult) {
             return true;
         }
-        sendMessage(e, apiSettingMessages.apiset.success(API_USER_SETTING_META[settingKey].title, settingValue), { at: true })
+        await sendMessage(e, apiSettingMessages.apiset.success(API_USER_SETTING_META[settingKey].title, settingValue), { at: true })
 
         userSetting = await credentials.getUserSetting()
         if (!userSetting) {
@@ -552,7 +523,7 @@ export class phihelp extends phiPluginBase {
             return buildItem(key, String(userSetting[key]))
         })
 
-        sendMessage(e, apiSettingMessages.apiset.finalMessage({ image: await picmodle.common(e, 'setting', {
+        await sendMessage(e, apiSettingMessages.apiset.finalMessage({ image: await picmodle.common(e, 'setting', {
                 pageTitle: 'Phi-Plugin API 用户设置',
                 pageDescription: '以下设置会同步到查分平台账户权限。',
                 items: items,

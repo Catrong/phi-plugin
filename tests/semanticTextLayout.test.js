@@ -82,10 +82,12 @@ test('userinfo 简介把换行转成 <br> 并按真实行数缩字，占位文�
     const placeholder = renderIntro('')
     const placeholderRegion = placeholder.match(/<div class="Player_profile_box">([\s\S]*?)<\/div>/)?.[1]
     assert.ok(placeholderRegion?.includes('skyblue'), '空简介应使用占位文案')
+    assert.ok(placeholderRegion)
     fontSize(placeholderRegion)
 
     // 更长的简介必须更小，且不低于可读下限。
     const short = renderIntro(line).match(/<div class="Player_profile_box">([\s\S]*?)<\/div>/)?.[1]
+    assert.ok(short)
     assert.ok(fontSize(region) < fontSize(short), '行数更多的简介字号必须更小')
 })
 

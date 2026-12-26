@@ -1,3 +1,4 @@
+import { gameKey } from '../../components/command/context.js'
 import Config from '../../components/Config.js'
 import getInfo from '../../model/game/getInfo.js'
 import getNotes from '../../model/user/getNotes.js'
@@ -70,9 +71,9 @@ export default new class frib19 {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async start(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         if (fribGameData[group_id]) {
-            sendMessage(e, frib19Messages.start.alreadyStarted(), { quote: true })
+            await sendMessage(e, frib19Messages.start.alreadyStarted(), { quote: true })
             return false
         }
         const { level, minDifficulty } = parseStartArgs(e.msg, Config.getUserCfg('config', 'FribDefaultLevel'))
@@ -82,12 +83,12 @@ export default new class frib19 {
             infoOf: id => getInfo.info(id),
         })
         if (!pool.length) {
-            sendMessage(e, frib19Messages.start.noSongs(levelText(level, minDifficulty)), { at: true })
+            await sendMessage(e, frib19Messages.start.noSongs(levelText(level, minDifficulty)), { at: true })
             return false
         }
         const ansId = pool[fCompute.randInt(0, pool.length - 1)]
         if (!getInfo.info(ansId)) {
-            sendMessage(e, frib19Messages.start.unknownError, { at: true })
+            await sendMessage(e, frib19Messages.start.unknownError, { at: true })
             return false
         }
         const maxGuess = guessNumLimit(1, guessNumTable())
@@ -108,7 +109,7 @@ export default new class frib19 {
         }
         fribGameData[group_id] = game
         gameList[group_id] = { gameType: 'frib19' }
-        sendMessage(e, frib19Messages.start.intro({
+        await sendMessage(e, frib19Messages.start.intro({
                 levelText: levelText(level, minDifficulty),
                 initial: guessNumLimit(1, guessNumTable()),
                 max: guessNumLimit(99, guessNumTable()),
@@ -126,7 +127,7 @@ export default new class frib19 {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async guess(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         const game = fribGameData[group_id]
         if (!game) return false
         const msg = String(e.msg ?? '').trim()
@@ -161,7 +162,7 @@ export default new class frib19 {
         if (game.settled) return true
         const guessId = ids.find(id => !game.guessedIds.includes(id))
         if (!guessId) {
-            sendMessage(e, frib19Messages.guess.alreadyGuessed(getInfo.info(ids[0])?.song ?? msg), { at: true, quote: true, recallMsg: 5 })
+            await sendMessage(e, frib19Messages.guess.alreadyGuessed(getInfo.info(ids[0])?.song ?? msg), { at: true, quote: true, recallMsg: 5 })
             return true
         }
         /** 回答冷却：个人冷却与群冷却同时生效 */
@@ -173,7 +174,7 @@ export default new class frib19 {
             lastGroupGuess: game.lastGroupGuessTime,
         })
         if (cooldown.seconds > 0) {
-            sendMessage(e, frib19Messages.guess.cooldown(cooldown.kind, cooldown.seconds), { at: true, quote: true, recallMsg: 5 })
+            await sendMessage(e, frib19Messages.guess.cooldown(cooldown.kind, cooldown.seconds), { at: true, quote: true, recallMsg: 5 })
             return true
         }
         const guessInfo = getInfo.info(guessId)
@@ -209,7 +210,7 @@ export default new class frib19 {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async ans(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         const game = fribGameData[group_id]
         if (!game) return false
         /** 先占位结算，避免公布答案期间有人猜中而重复结算 */
@@ -311,14 +312,6 @@ function getVersionIndex() {
     return versionIndexCache
 }
 
-/**
- * 群聊或频道标识
- * @param {botEvent} e
- * @returns {string}
- */
-function groupKey(e) {
-    return String(e.group_id || e.chatId || e.user_id)
-}
 
 /**
  * 猜测者昵称

@@ -1,12 +1,6 @@
-import Config from "../../components/Config.js";
-import logger from "../../components/Logger.js";
 import { redisPath } from "../game/constNum.js"
 import { UserCredentials } from './userCredentials.js';
-import userCredentialStore from './userCredentialStore.js';
-import { canUseApi } from './apiPermission.js';
 import { redis } from "../../components/platform/index.js";
-import { sendMessage } from "../render/message.js";
-import { banGroupMessages } from "../render/messages.js";
 
 /**@import {botEvent} from "../../components/baseClass.js" */
 
@@ -31,16 +25,7 @@ export default class getBanGroup {
     static async get(e, fnc) {
         const { group_id } = e;
         const credentials = UserCredentials.fromEvent(e)
-        // if (await canUseApi(e)) {
-        //     if (await credentials.getUserAPIBanStatus({ ignoreUnboundError: true })) {
-        //         sendMessage(e, banGroupMessages.bannedPrimary, { at: true })
-        //         return true;
-        //     }
-        // }
-        if (await credentials.getUserLoaclBanStatus()) {
-            sendMessage(e, banGroupMessages.bannedSecondary, { at: true })
-            return true;
-        }
+        if (await credentials.getUserLoaclBanStatus()) return /** @type {const} */ ('user')
         if (!group_id) {
             return false
         }
@@ -114,7 +99,6 @@ export default class getBanGroup {
                 return await this.redis(group_id, 'dan')
             case 'auth':
             case 'clearApiData':
-            case 'updateHistory':
             case 'setApiToken':
             case 'tokenList':
                 return await this.redis(group_id, 'apiSetting')

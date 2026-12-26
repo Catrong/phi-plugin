@@ -72,10 +72,10 @@ export class aliasProposal extends phiPluginBase {
             priority: 1000,
             task: [createAliasProposalTask()],
             rule: [
-                { reg: `${getPrefix()}(提案|submit)(\\s*).*$`, fnc: 'propose' },
+                { reg: `${getPrefix()}(提案|submit)(\\s*).*$`, privateOnly: aliasProposalMessages.propose.privateOnly, fnc: 'propose' },
                 { reg: `${getPrefix()}(我的|mine)$`, fnc: 'mine' },
                 { reg: `${getPrefix()}(公审|public)$`, fnc: 'publicList' },
-                { reg: `${getPrefix()}(申诉|appeal)(\\s*).*$`, fnc: 'appeal' },
+                { reg: `${getPrefix()}(申诉|appeal)(\\s*).*$`, privateOnly: aliasProposalMessages.appeal.privateOnly, fnc: 'appeal' },
                 { reg: `${getPrefix()}(投票|vote)(\\s*).*$`, fnc: 'vote' },
                 { reg: `${getPrefix()}(撤票|unvote)(\\s*).*$`, fnc: 'unvote' },
             ],
@@ -96,7 +96,7 @@ export class aliasProposal extends phiPluginBase {
             const message = error instanceof Error && error.message === aliasProposalWords.failure.needToken
                 ? error.message
                 : aliasProposalWords.failure.serviceUnavailable
-            sendMessage(e, aliasProposalMessages.failure(message), { at: true })
+            await sendMessage(e, aliasProposalMessages.failure(message), { at: true })
             return null
         }
     }
@@ -107,29 +107,25 @@ export class aliasProposal extends phiPluginBase {
      * @returns {Promise<boolean>} 是否成功提交
      */
     async propose(e) {
-        if (e.isGroup) {
-            sendMessage(e, aliasProposalMessages.propose.privateOnly, { at: true })
-            return false
-        }
         const [songText, alias, note] = splitArgs(e.msg, '(提案|submit)')
         if (!songText || !alias) {
-            sendMessage(e, aliasProposalMessages.propose.format(), { at: true })
+            await sendMessage(e, aliasProposalMessages.propose.format(), { at: true })
             return false
         }
         if (alias.length > 64 || (note && note.length > 500)) {
-            sendMessage(e, aliasProposalMessages.propose.lengthLimit, { at: true })
+            await sendMessage(e, aliasProposalMessages.propose.lengthLimit, { at: true })
             return false
         }
         const songIds = getInfo.fuzzysongsnick(songText, 0.85, true)
         if (songIds.length !== 1) {
             const candidates = songIds.slice(0, 8).map(id => `${getInfo.info(id, true)?.song || id} (${id})`).join('\n')
-            sendMessage(e, songIds.length ? aliasProposalMessages.propose.ambiguous(candidates) : aliasProposalMessages.propose.songNotFound, { at: true })
+            await sendMessage(e, songIds.length ? aliasProposalMessages.propose.ambiguous(candidates) : aliasProposalMessages.propose.songNotFound, { at: true })
             return false
         }
         const proposal = await this.withFailureMessage(e, () => aliasProposalService.create(e, {
             songId: songIds[0], alias, note,
         }))
-        if (proposal) sendMessage(e, aliasProposalMessages.propose.submitted(proposal), { at: true })
+        if (proposal) await sendMessage(e, aliasProposalMessages.propose.submitted(proposal), { at: true })
         return Boolean(proposal)
     }
 
@@ -140,7 +136,7 @@ export class aliasProposal extends phiPluginBase {
      */
     async mine(e) {
         const items = await this.withFailureMessage(e, () => aliasProposalService.mine(e))
-        if (items) sendMessage(e, aliasProposalMessages.list.content(items), { at: true })
+        if (items) await sendMessage(e, aliasProposalMessages.list.content(items), { at: true })
         return Boolean(items)
     }
 
@@ -151,7 +147,7 @@ export class aliasProposal extends phiPluginBase {
      */
     async publicList(e) {
         const items = await this.withFailureMessage(e, () => aliasProposalService.publicList(e))
-        if (items) sendMessage(e, aliasProposalMessages.list.content(items, true), { at: true })
+        if (items) await sendMessage(e, aliasProposalMessages.list.content(items, true), { at: true })
         return Boolean(items)
     }
 
@@ -161,21 +157,17 @@ export class aliasProposal extends phiPluginBase {
      * @returns {Promise<boolean>} 是否成功提交申请
      */
     async appeal(e) {
-        if (e.isGroup) {
-            sendMessage(e, aliasProposalMessages.appeal.privateOnly, { at: true })
-            return false
-        }
         const [proposalId, reason] = splitArgs(e.msg, '(申诉|appeal)')
         if (!proposalId || !reason) {
-            sendMessage(e, aliasProposalMessages.appeal.format(), { at: true })
+            await sendMessage(e, aliasProposalMessages.appeal.format(), { at: true })
             return false
         }
         if (reason.length < 10 || reason.length > 500) {
-            sendMessage(e, aliasProposalMessages.appeal.reasonLength, { at: true })
+            await sendMessage(e, aliasProposalMessages.appeal.reasonLength, { at: true })
             return false
         }
         const proposal = await this.withFailureMessage(e, () => aliasProposalService.requestPublicReview(e, proposalId, reason))
-        if (proposal) sendMessage(e, aliasProposalMessages.appeal.submitted(proposal), { at: true })
+        if (proposal) await sendMessage(e, aliasProposalMessages.appeal.submitted(proposal), { at: true })
         return Boolean(proposal)
     }
 
@@ -191,11 +183,11 @@ export class aliasProposal extends phiPluginBase {
         /** @type {1 | -1 | null} */
         const value = ['赞成', 'yes', '1', '+'].includes(choice) ? 1 : ['反对', 'no', '-1', '-'].includes(choice) ? -1 : null
         if (!proposalId || value === null) {
-            sendMessage(e, aliasProposalMessages.vote.format(), { at: true })
+            await sendMessage(e, aliasProposalMessages.vote.format(), { at: true })
             return false
         }
         const proposal = await this.withFailureMessage(e, () => aliasProposalService.vote(e, proposalId, value))
-        if (proposal) sendMessage(e, aliasProposalMessages.vote.recorded(value), { at: true })
+        if (proposal) await sendMessage(e, aliasProposalMessages.vote.recorded(value), { at: true })
         return Boolean(proposal)
     }
 
@@ -207,11 +199,11 @@ export class aliasProposal extends phiPluginBase {
     async unvote(e) {
         const proposalId = e.msg.replace(new RegExp(`${getPrefix()}(撤票|unvote)\\s*`, 'i'), '').trim()
         if (!proposalId) {
-            sendMessage(e, aliasProposalMessages.unvote.format(), { at: true })
+            await sendMessage(e, aliasProposalMessages.unvote.format(), { at: true })
             return false
         }
         const proposal = await this.withFailureMessage(e, () => aliasProposalService.vote(e, proposalId, 0))
-        if (proposal) sendMessage(e, aliasProposalMessages.unvote.withdrawn, { at: true })
+        if (proposal) await sendMessage(e, aliasProposalMessages.unvote.withdrawn, { at: true })
         return Boolean(proposal)
     }
 

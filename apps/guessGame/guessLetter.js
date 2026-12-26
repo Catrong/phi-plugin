@@ -4,6 +4,7 @@
  * 通过给出的字母猜出相应的歌曲
  * 玩家可以翻开所有曲目响应的字母获得更多线索
 */
+import { gameKey } from '../../components/command/context.js'
 import { pinyin } from 'pinyin-pro'
 
 import Config from '../../components/Config.js'
@@ -153,10 +154,10 @@ export default class guessLetter {
      * @param {GameList} gameList 进行中的游戏列表
      */
     static async start(e, gameList) {
-        const { group_id } = e // 使用对象解构提取group_id
+        const group_id = gameKey(e)
 
         if (letterGameData[group_id]) {
-            sendMessage(e, guessLetterMessages.start.alreadyStarted(), { quote: true })
+            await sendMessage(e, guessLetterMessages.start.alreadyStarted(), { quote: true })
             return true
         }
 
@@ -188,7 +189,7 @@ export default class guessLetter {
         }
 
         if (allSelectSongId.length < Config.getUserCfg('config', 'LetterNum')) {
-            sendMessage(e, guessLetterMessages.start.tooFewSongs)
+            await sendMessage(e, guessLetterMessages.start.tooFewSongs)
             cleanupGameState(group_id, gameList)
             return true
         }
@@ -221,7 +222,7 @@ export default class guessLetter {
                 ++cnnt
                 if (cnnt >= 50) {
                     logger.error(`[phi-plugin][letter]抽取曲目失败，请检查曲库设置`)
-                    sendMessage(e, guessLetterMessages.start.drawFailed)
+                    await sendMessage(e, guessLetterMessages.start.drawFailed)
                     cleanupGameState(group_id, gameList)
                     return
                 }
@@ -244,7 +245,7 @@ export default class guessLetter {
         }
 
         // 输出提示信息
-        sendMessage(e, guessLetterMessages.start.intro())
+        await sendMessage(e, guessLetterMessages.start.intro())
 
         // 延时1s
         await timeout(1 * 1000)
@@ -278,11 +279,12 @@ export default class guessLetter {
      * @param {GameList} gameList 进行中的游戏列表
      */
     static async reveal(e, gameList) {
-        const { group_id, msg } = e
+        const group_id = gameKey(e)
+        const { msg } = e
 
         const currentGame = letterGameData[group_id];
         if (!currentGame) {
-            sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
+            await sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
             return false
         }
 
@@ -296,7 +298,7 @@ export default class guessLetter {
         const timeleft = Math.floor((1000 * time - timetik) / 1000)
 
         if (timetik < 1000 * time) {
-            sendMessage(e, guessLetterMessages.reveal.cooldown(timeleft), { quote: true })
+            await sendMessage(e, guessLetterMessages.reveal.cooldown(timeleft), { quote: true })
             return true
         }
 
@@ -310,7 +312,7 @@ export default class guessLetter {
             let included = false
 
             if (currentGame.alphalist.includes(letter.toUpperCase())) {
-                sendMessage(e, guessLetterMessages.reveal.letterOpened(letter), { quote: true })
+                await sendMessage(e, guessLetterMessages.reveal.letterOpened(letter), { quote: true })
                 return true
             }
 
@@ -377,7 +379,8 @@ export default class guessLetter {
      * @param {GameList} gameList 进行中的游戏列表
      */
     static async guess(e, gameList) {
-        const { group_id, msg, user_id, sender } = e //使用对象解构提取group_id,msg,user_id和sender
+        const group_id = gameKey(e)
+        const { msg, user_id, sender } = e
         const currentGame = letterGameData[group_id];
         //必须已经开始了一局
         if (!currentGame) {
@@ -396,7 +399,7 @@ export default class guessLetter {
 
         //上一轮猜测的Cd还没过
         if (timetik < 1000 * time) {
-            sendMessage(e, guessLetterMessages.guess.cooldown(timeleft), { quote: true })
+            await sendMessage(e, guessLetterMessages.guess.cooldown(timeleft), { quote: true })
             return true
         }
 
@@ -435,7 +438,7 @@ export default class guessLetter {
         const content = result[2]
 
         if (num > Config.getUserCfg('config', 'LetterNum') || num <= 0) {
-            sendMessage(e, guessLetterMessages.guess.invalidIndex(num))
+            await sendMessage(e, guessLetterMessages.guess.invalidIndex(num))
             return true
         }
 
@@ -446,31 +449,31 @@ export default class guessLetter {
         const standard_name = currentGame.ansList[num] // 标准答案名称
 
         if (!ids[0]) {
-            sendMessage(e, guessLetterMessages.guess.songNotFound(content), { quote: true })
+            await sendMessage(e, guessLetterMessages.guess.songNotFound(content), { quote: true })
             return true
         }
         for (const id of ids) {
             if (standard_id === id) {
                 //已经猜完移除掉的曲目不能再猜
                 if (!currentGame.blurlist[num]) {
-                    sendMessage(e, guessLetterMessages.guess.alreadyGuessed(standard_name))
+                    await sendMessage(e, guessLetterMessages.guess.alreadyGuessed(standard_name))
                     return true
                 }
 
                 currentGame.blurlist[num] = null //移除模糊曲目
 
-                sendMessage(e, guessLetterMessages.guess.correct(num + 1, standard_name), { at: true, quote: true })
+                await sendMessage(e, guessLetterMessages.guess.correct(num + 1, standard_name), { at: true, quote: true })
 
                 /**发送曲绘 */
                 const info = getInfo.info(standard_id)
                 if (info?.illustration) { //如果有曲绘文件
                     switch (Config.getUserCfg('config', 'LetterIllustration')) {
                         case "水印版": {
-                            sendMessage(e, guessLetterMessages.puzzle.image(await picmodle.ill(e, { illustration: info.illustration, illustrator: info.illustrator })))
+                            await sendMessage(e, guessLetterMessages.puzzle.image(await picmodle.ill(e, { illustration: info.illustration, illustrator: info.illustrator })))
                             break;
                         }
                         case "原版": {
-                            sendMessage(e, guessLetterMessages.puzzle.image(getPic.getIll(standard_id)))
+                            await sendMessage(e, guessLetterMessages.puzzle.image(getPic.getIll(standard_id)))
                         }
                         default:
                             break;
@@ -497,9 +500,9 @@ export default class guessLetter {
         }
 
         if (ids[1]) {
-            sendMessage(e, guessLetterMessages.guess.wrongRaw(num + 1, content), { quote: true })
+            await sendMessage(e, guessLetterMessages.guess.wrongRaw(num + 1, content), { quote: true })
         } else {
-            sendMessage(e, guessLetterMessages.guess.wrongSong(num + 1, getInfo.info(ids[0])?.song ?? ids[0]), { quote: true })
+            await sendMessage(e, guessLetterMessages.guess.wrongSong(num + 1, getInfo.info(ids[0])?.song ?? ids[0]), { quote: true })
         }
 
         return false
@@ -512,13 +515,13 @@ export default class guessLetter {
      * @param {GameList} gameList 进行中的游戏列表
      */
     static async ans(e, gameList) {
-        const { group_id } = e//使用对象解构提取group_id
+        const group_id = gameKey(e)
 
         const currentGame = letterGameData[group_id];
         //必须已经开始了一局
         if (!currentGame) {
             /**未进行游戏放过命令 */
-            sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
+            await sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
             return false
         }
 
@@ -537,13 +540,13 @@ export default class guessLetter {
      * @param {GameList} gameList 进行中的游戏列表
      */
     static async getTip(e, gameList) {
-        const { group_id } = e
+        const group_id = gameKey(e)
 
 
         const currentGame = letterGameData[group_id];
 
         if (!currentGame) {
-            sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
+            await sendMessage(e, guessLetterMessages.ans.notRunning(), { quote: true })
             return false
         }
 
@@ -557,7 +560,7 @@ export default class guessLetter {
         const timeleft = Math.floor((1000 * time - timetik) / 1000)
 
         if (timetik < 1000 * time) {
-            sendMessage(e, guessLetterMessages.getTip.cooldown(timeleft), { quote: true })
+            await sendMessage(e, guessLetterMessages.getTip.cooldown(timeleft), { quote: true })
             return false
         }
 
@@ -566,7 +569,7 @@ export default class guessLetter {
         const candidates = getRevealCandidates(currentGame)
         if (candidates.length === 0) {
             logger.warn(`[phi-plugin][letter]群${group_id}的提示没有可翻开的字符`)
-            sendMessage(e, guessLetterMessages.getTip.noCandidates, { quote: true })
+            await sendMessage(e, guessLetterMessages.getTip.noCandidates, { quote: true })
             return true
         }
         const randsymbol = candidates[fCompute.randInt(0, candidates.length - 1)]
@@ -624,7 +627,7 @@ export default class guessLetter {
      * @param {any} e 事件对象
      */
     static async mix(e) {
-        const { group_id } = e
+        const group_id = gameKey(e)
 
         const currentGame = letterGameData[group_id];
 
@@ -650,7 +653,7 @@ export default class guessLetter {
  */
 function getRandomSong(e, allSelectSongId) {
     //对象解构提取groupid
-    const { group_id } = e
+    const group_id = gameKey(e)
 
     //计算曲目的总权重
     const totalWeight = Object.values(songweights[group_id]).reduce((total, weight) => total + weight, 0)

@@ -1,8 +1,8 @@
+import { sessionKey } from '../components/command/context.js'
 import Config from '../components/Config.js'
 import getInfo from "../model/game/getInfo.js";
 import send from "../model/render/send.js";
 import picmodle from '../model/render/picmodle.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import phiPluginBase from '../components/baseClass.js';
 import makeRequest from '../model/api/makeRequest.js';
 import logger from '../components/Logger.js';
@@ -356,14 +356,17 @@ export class phihelp extends phiPluginBase {
       rule: [
         {
           reg: `^[#/]((${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(chart).*$`,
+          access: { feature: 'chart', denied: chartMessages.chart.banned },
           fnc: 'chart'
         },
         {
           reg: `^[#/]((${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(tag).*$`,
+          access: { feature: 'tag', denied: chartMessages.chart.banned },
           fnc: 'tag'
         },
         {
           reg: `^[#/]((${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(settag).*$`,
+          access: { feature: 'tag', denied: chartMessages.chart.banned },
           fnc: 'settag'
         }
       ]
@@ -378,12 +381,7 @@ export class phihelp extends phiPluginBase {
    */
   async chart(e) {
 
-    if (await getBanGroup.get(e, 'chart')) {
-      sendMessage(e, chartMessages.chart.banned, { at: true })
-      return false
-    }
-
-    this.getMicInfoFromMsg(e, /[#/](.*?)(chart)(\s*)/, ['rank'], {}, async (e, id, optObj) => {
+    await this.getMicInfoFromMsg(e, /[#/](.*?)(chart)(\s*)/, ['rank'], {}, async (e, id, optObj) => {
       await getChartImg(e, id, optObj)
     })
 
@@ -396,18 +394,13 @@ export class phihelp extends phiPluginBase {
    * @returns {Promise<boolean>}
    */
   async tag(e) {
-    if (await getBanGroup.get(e, 'tag')) {
-      sendMessage(e, chartMessages.chart.banned, { at: true })
-      return false
-    }
-
     const apiAccess = await getApiAccessState(e, 'scoreStatistics')
     if (!apiAccess.enabled) {
-      sendMessage(e, chartMessages.tag.apiDisabled(apiAccess.globalEnabled), { at: true })
+      await sendMessage(e, chartMessages.tag.apiDisabled(apiAccess.globalEnabled), { at: true })
       return false
     }
 
-    this.getMicInfoFromMsg(e, /[#/](.*?)(tag)(\s*)/, ['rank'], {}, async (e, id, optObj) => {
+    await this.getMicInfoFromMsg(e, /[#/](.*?)(tag)(\s*)/, ['rank'], {}, async (e, id, optObj) => {
       await getChartTags(e, id, optObj)
     })
 
@@ -421,14 +414,9 @@ export class phihelp extends phiPluginBase {
    */
   async settag(e) {
     const credentials = UserCredentials.fromEvent(e)
-    if (await getBanGroup.get(e, 'tag')) {
-      sendMessage(e, chartMessages.chart.banned, { at: true })
-      return false
-    }
-
     const apiAccess = await getApiAccessState(e)
     if (!apiAccess.enabled) {
-      sendMessage(e, chartMessages.settag.apiDisabled(apiAccess), { at: true })
+      await sendMessage(e, chartMessages.settag.apiDisabled(apiAccess), { at: true })
       return false
     }
 
@@ -440,7 +428,7 @@ export class phihelp extends phiPluginBase {
 
     const sessionToken = await credentials.getSessionToken()
     if (!sessionToken) {
-      sendMessage(e, chartMessages.settag.permissionDenied, { at: true, quote: true });
+      await sendMessage(e, chartMessages.settag.permissionDenied, { at: true, quote: true });
       return false;
     }
 
@@ -458,10 +446,10 @@ export class phihelp extends phiPluginBase {
 
     const categorySelection = findCategorySelection(msg, tagTree)
     if (!categorySelection) {
-      this.getMicInfoFromMsg(e, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken, tagTree }, async (e, id, optObj) => {
+      await this.getMicInfoFromMsg(e, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken, tagTree }, async (e, id, optObj) => {
         const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
-        setSetTagState(String(e.user_id), { id, rank: optObj.rank, sessionToken, tagTree }, timeout)
-        sendMessage(e, chartMessages.settag.categoryMenu(tagTree), { at: true, quote: true })
+        setSetTagState(sessionKey(e), { id, rank: optObj.rank, sessionToken, tagTree }, timeout)
+        await sendMessage(e, chartMessages.settag.categoryMenu(tagTree), { at: true, quote: true })
         setContext(this, 'settagCategory', false, timeout, chartWords.settag.timeout)
       })
       return true;
@@ -471,10 +459,10 @@ export class phihelp extends phiPluginBase {
     const childSelections = findChildSelections(childText, categorySelection.category)
     if (!childSelections.length) {
       const cleanEvent = platform.cloneEvent(e, { msg: removeSelectedTagTokens(e.msg, categorySelection, []) })
-      this.getMicInfoFromMsg(cleanEvent, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken }, async (e, id, optObj) => {
+      await this.getMicInfoFromMsg(cleanEvent, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken }, async (e, id, optObj) => {
         const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
-        setSetTagState(String(e.user_id), { id, rank: optObj.rank, sessionToken, category: categorySelection.category }, timeout)
-        sendMessage(e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
+        setSetTagState(sessionKey(e), { id, rank: optObj.rank, sessionToken, category: categorySelection.category }, timeout)
+        await sendMessage(e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
         setContext(this, 'settagChild', false, timeout, chartWords.settag.timeout)
       })
       return true;
@@ -484,7 +472,7 @@ export class phihelp extends phiPluginBase {
     const selectedTags = uniqueTagNames(childSelections.map(selection => /** @type {chartsTagString} */(selection.tag.name)));
     const cleanEvent = platform.cloneEvent(e, { msg: removeSelectedTagTokens(e.msg, categorySelection, childSelections) })
 
-    this.getMicInfoFromMsg(cleanEvent, /[#/](.*?)(settag)(\s*)/, ['rank'], { selectedTags, sessionToken }, async (e, id, optObj) => {
+    await this.getMicInfoFromMsg(cleanEvent, /[#/](.*?)(settag)(\s*)/, ['rank'], { selectedTags, sessionToken }, async (e, id, optObj) => {
       await setChartTags(e, id, optObj)
     })
   }
@@ -494,8 +482,14 @@ export class phihelp extends phiPluginBase {
    * @returns {Promise<boolean>}
    */
   async settagCategory() {
-    const userId = String(this.e.user_id)
+    const userId = sessionKey(this.e)
     const state = wait_to_settag[userId]
+    if (this.e.msg.trim() === '取消') {
+      clearSetTagState(userId)
+      finishContext(this, 'settagCategory', false)
+      await sendMessage(this.e, { text: '已取消设置标签。' }, { at: true })
+      return true
+    }
     if (!state) {
       finishContext(this, 'settagCategory', false)
       return true
@@ -503,12 +497,12 @@ export class phihelp extends phiPluginBase {
 
     const categorySelection = findCategorySelection(this.e.msg, state.tagTree ?? [])
     if (!categorySelection) {
-      sendMessage(this.e, chartMessages.settag.categoryMenu(state.tagTree ?? []), { at: true, quote: true })
+      await sendMessage(this.e, chartMessages.settag.categoryMenu(state.tagTree ?? []), { at: true, quote: true })
       return false
     }
 
     state.category = categorySelection.category
-    sendMessage(this.e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
+    await sendMessage(this.e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
     finishContext(this, 'settagCategory', false)
     const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
     setSetTagState(userId, state, timeout)
@@ -521,8 +515,14 @@ export class phihelp extends phiPluginBase {
    * @returns {Promise<boolean>}
    */
   async settagChild() {
-    const userId = String(this.e.user_id)
+    const userId = sessionKey(this.e)
     const state = wait_to_settag[userId]
+    if (this.e.msg.trim() === '取消') {
+      clearSetTagState(userId)
+      finishContext(this, 'settagChild', false)
+      await sendMessage(this.e, { text: '已取消设置标签。' }, { at: true })
+      return true
+    }
     if (!state?.category) {
       clearSetTagState(userId)
       finishContext(this, 'settagChild', false)
@@ -531,7 +531,7 @@ export class phihelp extends phiPluginBase {
 
     const childSelections = findChildSelections(this.e.msg, state.category)
     if (!childSelections.length) {
-      sendMessage(this.e, chartMessages.settag.childMenu(state.category), { at: true, quote: true })
+      await sendMessage(this.e, chartMessages.settag.childMenu(state.category), { at: true, quote: true })
       return false
     }
 

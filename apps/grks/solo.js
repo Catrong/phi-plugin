@@ -1,6 +1,6 @@
+import { denyAccess } from '../../components/command/executeCommand.js'
 import Config from '../../components/Config.js'
 import logger from '../../components/Logger.js'
-import getBanGroup from '../../model/user/getBanGroup.js'
 import { UserCredentials } from '../../model/user/userCredentials.js'
 import LocalSaveRepository from '../../model/save/getSave.js'
 import { addScore } from '../../model/game/gameScore/index.js'
@@ -329,10 +329,7 @@ export class grksSoloClass {
      * @returns {Promise<boolean>} 是否被禁用
      */
     async banCheck(e) {
-        if (await getBanGroup.get(e, 'grksgame')) {
-            await sendMessage(e, grksSoloMessages.start.banned(), { at: true })
-            return true
-        }
+        if (await denyAccess(e, 'grksgame', grksSoloMessages.start.banned())) return true
         return false
     }
 

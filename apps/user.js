@@ -3,7 +3,6 @@ import send from '../model/render/send.js'
 import picmodle from '../model/render/picmodle.js'
 import getInfo from '../model/game/getInfo.js'
 import fCompute from '../model/game/fCompute.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import LevelRecordInfo from '../model/game/LevelRecordInfo.js'
 import phiPluginBase from '../components/baseClass.js'
 import logger from '../components/Logger.js'
@@ -28,26 +27,32 @@ export class phiuser extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(data)$`,
+                    access: { feature: 'data', denied: userMessages.data.banned },
                     fnc: 'data'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(info)[1-2]?.*$`,
+                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)info(?<version>[12])?(?<background>.*)$`,
+                    access: { feature: 'info', denied: userMessages.info.banned },
                     fnc: 'info'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)((lvsco(re)?)|scolv)(.*)$`,
+                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(?:lvsco(?:re)?|scolv)(?<args>.*)$`,
+                    access: { feature: 'lvscore', denied: userMessages.lvscore.banned },
                     fnc: 'lvscore'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)list(.*)$`,
+                    access: { feature: 'list', denied: userMessages.list.banned },
                     fnc: 'list'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(年度总结|(?:\\d{4})?history)\\s*$`,
+                    access: { feature: 'analyze2025SaveHistory', denied: userMessages.analyze2025SaveHistory.banned },
                     fnc: 'analyze2025SaveHistory'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(hisb30)(.*)$`,
+                    access: { feature: 'hisb30', denied: userMessages.hisb30.banned },
                     fnc: 'hisb30'
                 }
             ]
@@ -61,11 +66,6 @@ export class phiuser extends phiPluginBase {
      */
     async data(e) {
 
-        if (await getBanGroup.get(e, 'data')) {
-            sendMessage(e, userMessages.data.banned, { at: true })
-            return false
-        }
-
 
         let { save } = await send.getsave_result(e) || {}
 
@@ -74,9 +74,9 @@ export class phiuser extends phiPluginBase {
         }
         if (save.gameProgress) {
             let data = save.gameProgress.money
-            sendMessage(e, userMessages.data.dataAmount(`${data[4] ? `${data[4]}PB ` : ''}${data[3] ? `${data[3]}TB ` : ''}${data[2] ? `${data[2]}GB ` : ''}${data[1] ? `${data[1]}MB ` : ''}${data[0] ? `${data[0]}KB ` : ''}`), { at: true })
+            await sendMessage(e, userMessages.data.dataAmount(`${data[4] ? `${data[4]}PB ` : ''}${data[3] ? `${data[3]}TB ` : ''}${data[2] ? `${data[2]}GB ` : ''}${data[1] ? `${data[1]}MB ` : ''}${data[0] ? `${data[0]}KB ` : ''}`), { at: true })
         } else {
-            sendMessage(e, userMessages.data.needUpdate(), { at: true })
+            await sendMessage(e, userMessages.data.needUpdate(), { at: true })
         }
         return true
     }
@@ -87,12 +87,9 @@ export class phiuser extends phiPluginBase {
      */
     async info(e) {
 
-        if (await getBanGroup.get(e, 'info')) {
-            sendMessage(e, userMessages.info.banned, { at: true })
-            return false
-        }
         /**背景 */
-        let bksong = e.msg.replace(/^.*(info)[1-2]?\s*/g, '')
+        const { version: infoVersion, background } = this.commandArgs('info', e)
+        let bksong = background.trimStart()
         if (bksong) {
             let tem = getInfo.fuzzysongsnick(bksong)[0]
             if (tem) {
@@ -121,7 +118,7 @@ export class phiuser extends phiPluginBase {
         let userbackground = await getInfo.getBackground(save.gameuser.background)
 
         if (!userbackground) {
-            sendMessage(e, userMessages.info.backgroundNotFound(save.gameuser.background))
+            await sendMessage(e, userMessages.info.backgroundNotFound(save.gameuser.background))
             logger.error(`未找到${save.gameuser.background}对应的曲绘！`)
         }
 
@@ -141,7 +138,7 @@ export class phiuser extends phiPluginBase {
         }
 
         if (!user_data) {
-            sendMessage(e, userMessages.info.noHistory, { at: true })
+            await sendMessage(e, userMessages.info.noHistory, { at: true })
             return true
         }
         let { rks_history, data_history, rks_range, data_range, rks_date, data_date } = user_data.getRksAndDataLine()
@@ -259,9 +256,8 @@ export class phiuser extends phiPluginBase {
 
         // console.info(acc_rks_AccRange_position)
 
-        const infoVersion = e.msg.match(new RegExp(`^[#/](?:${Config.getUserCfg('config', 'cmdhead')})\\s*info([12])?`, 'i'))?.at(-1)
         const kind = Number(infoVersion || 0)
-        sendMessage(e, userMessages.info.finalMessage({ image: await picmodle.user_info(e, data, kind) }), { at: true })
+        await sendMessage(e, userMessages.info.finalMessage({ image: await picmodle.user_info(e, data, kind) }), { at: true })
     }
 
     /**
@@ -270,20 +266,9 @@ export class phiuser extends phiPluginBase {
      */
     async lvscore(e) {
 
-        if (await getBanGroup.get(e, 'lvscore')) {
-            sendMessage(e, userMessages.lvscore.banned, { at: true })
-            return false
-        }
-
-
-        let { save } = await send.getsave_result(e, 1.0) || {}
-
-        if (!save) {
-            return true
-        }
 
         /**匹配定数区间 */
-        let msg = e.msg.replace(/^[#/](.*?)(lvsco(re)?)(\s*)/, "")
+        let msg = this.commandArgs('lvscore', e).args.trim()
 
         let isask = [true, true, true, true]
         msg = msg.toUpperCase()
@@ -302,13 +287,12 @@ export class phiuser extends phiPluginBase {
 
         // match_range(msg, range)
 
-        if (msg.match(/[0-9]+(.[0-9]+)?(\s*[-～~]\s*[0-9]+(.[0-9]+)?)?/g)) {
-            msg = msg.match(/[0-9]+(.[0-9]+)?(\s*[-～~]\s*[0-9]+(.[0-9]+)?)?/g)?.[0] || ''
-            if (msg.match(/[-～~]/g)) {
+        const difficulty = msg.match(/[0-9]+(?:\.[0-9]+)?(?:\s*[-～~]\s*[0-9]+(?:\.[0-9]+)?)?/)
+        if (difficulty) {
+            msg = difficulty[0]
+            if (/[-～~]/.test(msg)) {
 
-                range = msg.split(/\s*[-～~]\s*/g)
-                range[0] = Number(range[0])
-                range[1] = Number(range[1])
+                range = msg.split(/\s*[-～~]\s*/g).map(Number)
                 if (range[0] > range[1]) {
                     let tem = range[1]
                     range[1] = range[0]
@@ -324,6 +308,12 @@ export class phiuser extends phiPluginBase {
 
         range[1] = Math.min(range[1], getInfo.MAX_DIFFICULTY)
         range[0] = Math.max(range[0], 0)
+
+        let { save } = await send.getsave_result(e, 1.0) || {}
+
+        if (!save) {
+            return true
+        }
 
         let unlockcharts = 0
         let totreal_score = 0
@@ -426,7 +416,7 @@ export class phiuser extends phiPluginBase {
         let illustration = await getInfo.getBackground(save.gameuser.background)
 
         if (!illustration) {
-            sendMessage(e, userMessages.lvscore.backgroundNotFound(save.gameuser.background))
+            await sendMessage(e, userMessages.lvscore.backgroundNotFound(save.gameuser.background))
             logger.error(`未找到${save.gameuser.background}的曲绘！`)
         }
 
@@ -487,7 +477,7 @@ export class phiuser extends phiPluginBase {
         // remsg += `φ:${totRating['phi']} FC:${totRating['FC']} V:${totRating['V']} S:${totRating['S']} A:${totRating['A']} B:${totRating['B']} C:${totRating['C']} F:${totRating['F']}`
 
 
-        sendMessage(e, userMessages.lvscore.finalMessage({ image: await picmodle.lvsco(e, data) }), { at: true })
+        await sendMessage(e, userMessages.lvscore.finalMessage({ image: await picmodle.lvsco(e, data) }), { at: true })
     }
 
     /**
@@ -496,17 +486,6 @@ export class phiuser extends phiPluginBase {
      */
     async list(e) {
 
-        if (await getBanGroup.get(e, 'list')) {
-            sendMessage(e, userMessages.list.banned, { at: true })
-            return false
-        }
-
-
-        let { save } = await send.getsave_result(e) || {}
-
-        if (!save) {
-            return true
-        }
 
         const dif_range = [0, getInfo.MAX_DIFFICULTY];
         const acc_range = [0, 100];
@@ -553,6 +532,12 @@ export class phiuser extends phiPluginBase {
         msg = msg.replace(/\b(?:NEW|F|C|B|A|S|V|FC|PHI|AP)\b/g, "");
 
 
+        let { save } = await send.getsave_result(e) || {}
+
+        if (!save) {
+            return true
+        }
+
         let Record = save.gameRecord
 
         let data = []
@@ -594,7 +579,7 @@ export class phiuser extends phiPluginBase {
         }
 
         if (data.length > Config.getUserCfg('config', 'listScoreMaxNum')) {
-            sendMessage(e, userMessages.list.tooMany(data.length, Config.getUserCfg('config', 'listScoreMaxNum')), { at: true })
+            await sendMessage(e, userMessages.list.tooMany(data.length, Config.getUserCfg('config', 'listScoreMaxNum')), { at: true })
             return true
         }
 
@@ -610,7 +595,7 @@ export class phiuser extends phiPluginBase {
         request.push(`ACC ${acc_range[0]}-${acc_range[1]}`);
 
 
-        sendMessage(e, userMessages.list.finalMessage({ image: await picmodle.list(e, {
+        await sendMessage(e, userMessages.list.finalMessage({ image: await picmodle.list(e, {
                 head_title: "成绩筛选",
                 song: data,
                 background: getInfo.getill(illList[fCompute.randInt(0, illList.length - 1)]),
@@ -634,11 +619,6 @@ export class phiuser extends phiPluginBase {
 
 
 
-        if (await getBanGroup.get(e, 'analyze2025SaveHistory')) {
-            sendMessage(e, userMessages.analyze2025SaveHistory.banned, { at: true })
-            return false
-        }
-
 
         const { save, history } = await send.getsave_result(e) || {}
 
@@ -658,7 +638,7 @@ export class phiuser extends phiPluginBase {
             return true
         }
 
-        sendMessage(e, userMessages.analyze2025SaveHistory.finalMessage({ image: await picmodle.analyzeSaveHistory(e, {
+        await sendMessage(e, userMessages.analyze2025SaveHistory.finalMessage({ image: await picmodle.analyzeSaveHistory(e, {
                 stats,
                 background: getInfo.getill(getInfo.illlist[fCompute.randInt(0, getInfo.illlist.length - 1)], 'blur'),
             }) }), { at: true })
@@ -670,11 +650,6 @@ export class phiuser extends phiPluginBase {
      * @returns 
      */
     async hisb30(e) {
-        if (await getBanGroup.get(e, 'hisb30')) {
-            sendMessage(e, userMessages.hisb30.banned, { at: true })
-            return false
-        }
-
         const { save, history } = await send.getsave_result(e) || {}
 
         if (!save) {
@@ -945,7 +920,7 @@ export class phiuser extends phiPluginBase {
             // dan: dan,
         }
 
-        sendMessage(e, userMessages.hisb30.finalMessage({ image: await picmodle.common(e, 'historyB30', {
+        await sendMessage(e, userMessages.hisb30.finalMessage({ image: await picmodle.common(e, 'historyB30', {
                 gameuser,
                 rows,
                 background: getInfo.getill(illList[fCompute.randInt(0, illList.length - 1)]),

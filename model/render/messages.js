@@ -288,7 +288,7 @@ export const b19Messages = {
     banned: { text: '这里被管理员禁止使用这个功能了呐QAQ！' },
     generating: { text: '正在生成图片，请稍等一下哦！\n//·/w\\·\\\\' },
     b19: {
-        otherSaveFailed: (/** @type {string} */ id, /** @type {unknown} */ err) => ({ text: `获取用户 ${id} 的存档失败！请确认该用户公开了存档且ID正确喵！\n错误信息：${err}` }),
+        otherSaveFailed: (/** @type {string} */ id) => ({ text: '获取用户 ' + id + ' 的存档失败，请确认该用户公开了存档且 ID 正确。' }),
         /**
          * @param {any} image 
          * @param {idString[]} err 
@@ -335,7 +335,7 @@ export const b19Messages = {
         invalidAcc: (/** @type {string} */ input) => {
             const head = Config.getUserCfg('config', 'cmdhead');
             return ({
-                text: (`我听不懂 ${input} 是多少喵！请指定一个0-100的数字喵！\n格式：/${head} lmtAcc <0-100>`),
+                text: (`我听不懂 ${input} 是多少喵！请指定大于 0 且不超过 100 的准确率。\n格式：/${head} lmtacc <准确率>`),
                 button: [[butCmd('lmtAcc 95.50', '示例：95.50%')]]
             });
         },
@@ -519,13 +519,7 @@ export const sessionMessages = {
             ({ text: `请点击链接进行登录嗷！请勿使用他人的链接。请注意，登录TapTap可能造成账号及财产损失，请在信任Bot来源的情况下扫码登录。\n${url}` }),
         qrcodeScanned: { text: '二维码已扫描，请确认登录' },
         timeout: { text: '操作超时，请重试QAQ！' },
-        /**
-
-         * @param {unknown} err
-
-         */
-        tokenFailed: (err) =>
-            ({ text: `获取sessionToken失败QAQ！请确认您的Phigros已登录TapTap账号并同步！\n错误信息：${err}` }),
+        tokenFailed: { text: '获取 sessionToken 失败，请确认 Phigros 已登录 TapTap 账号并同步。' },
         binding: { text: '正在绑定，请稍等一下哦！\n >_<' },
         // /**
         //  * @param {boolean} apiBindingSucceeded
@@ -536,13 +530,7 @@ export const sessionMessages = {
         //         text: (`${apiBindingSucceeded ? '' : 'API绑定不可用，已按当前 Bot 本地状态完成绑定。\n'}请注意保护好自己的sessionToken呐！如果需要获取已绑定的sessionToken可以私聊发送 /${head} sessionToken 哦！`),
         //     };
         // },
-        /**
-
-         * @param {unknown} error
-
-         */
-        updateFailed: (error) =>
-            ({ text: `更新失败，请检查你的sessionToken是否正确！\n错误信息：${error}` }),
+        updateFailed: { text: '更新失败，请检查 sessionToken 是否正确。' },
         /**
          * @param {any} image
          * @param {string} playerId
@@ -566,9 +554,8 @@ export const sessionMessages = {
         banned: { text: '这里被管理员禁止使用这个功能了呐QAQ！' },
         updating: { text: '正在更新，请稍等一下哦！>_<' },
         noSave: () => { const head = Config.getUserCfg('config', 'cmdhead'); return ({ text: (`没有找到你的存档，请先绑定sessionToken哦！如果不知道自己的sessionToken可以尝试扫码绑定嗷！\n帮助：/${head} tk help\n获取二维码：/${head} bind qrcode\n普通绑定：/${head} bind <sessionToken>`) }); },
-        tokenFailed: (/** @type {unknown} */ error) =>
-            ({ text: `更新失败，请检查你的sessionToken是否正确QAQ！\n错误信息：${error}` }),
-        failed: (/** @type {unknown} */ error) => ({ text: `更新失败QAQ！\n错误信息：${error}` }),
+        tokenFailed: { text: '更新失败，请检查 sessionToken 是否正确。' },
+        failed: { text: '更新失败，请稍后重试。' },
         /**
          * @param {any} image
          * @param {string} playerId

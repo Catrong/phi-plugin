@@ -6,7 +6,6 @@ import getSave from '../model/save/getSave.js'
 import send from '../model/render/send.js'
 import picmodle from '../model/render/picmodle.js'
 import Config from '../components/Config.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import makeRequest from '../model/api/makeRequest.js'
 import saveHistory from '../model/save/saveHistory.js'
 import phiPluginBase from '../components/baseClass.js'
@@ -30,10 +29,12 @@ export class phiRankList extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(排行榜|ranklist).*$`,
+                    access: { feature: 'rankList', denied: rankListMessages.rankList.banned },
                     fnc: 'rankList'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(查询排名|rankfind).*$`,
+                    access: { feature: 'rankList', denied: rankListMessages.rankfind.banned },
                     fnc: 'rankfind'
                 }
                 // {
@@ -51,11 +52,6 @@ export class phiRankList extends phiPluginBase {
      * @returns 
      */
     async rankList(e) {
-
-        if (await getBanGroup.get(e, 'rankList')) {
-            sendMessage(e, rankListMessages.rankList.banned, { at: true })
-            return false
-        }
 
 
 
@@ -80,7 +76,7 @@ export class phiRankList extends phiPluginBase {
                     data.users.push({ ...await makeSmallLine(item), index: item.index, me: item.me })
                 }
                 data.me = await makeLargeLine(new Save(api_ranklist.me.save), new saveHistory(api_ranklist.me.history), e)
-                sendMessage(e, rankListMessages.rankList.finalMessage(await picmodle.common(e, 'rankingList', data), data.totDataNum), { at: true })
+                await sendMessage(e, rankListMessages.rankList.finalMessage(await picmodle.common(e, 'rankingList', data), data.totDataNum), { at: true })
                 return true
             }
         }
@@ -144,7 +140,7 @@ export class phiRankList extends phiPluginBase {
             }
         }
 
-        sendMessage(e, rankListMessages.rankList.finalMessage(await picmodle.common(e, 'rankingList', data), data.totDataNum), { at: true })
+        await sendMessage(e, rankListMessages.rankList.finalMessage(await picmodle.common(e, 'rankingList', data), data.totDataNum), { at: true })
     }
 
     /**
@@ -153,21 +149,16 @@ export class phiRankList extends phiPluginBase {
      * @returns 
      */
     async rankfind(e) {
-        if (await getBanGroup.get(e, 'rankList')) {
-            sendMessage(e, rankListMessages.rankfind.banned, { at: true })
-            return false
-        }
-
         let rks = Number(e.msg.replace(/^[#/]?.*?rankfind/, '').match(/\d+(.\d+)?/)?.[0])
         if (!rks) {
-            sendMessage(e, rankListMessages.rankfind.specifyRks(), { at: true })
+            await sendMessage(e, rankListMessages.rankfind.specifyRks(), { at: true })
             return false
         }
 
         if (await canUseApi(e, 'scoreStatistics')) {
             const res = await makeRequest.getRanklistRks({ request_rks: rks }, { event: e })
             if (res) {
-                sendMessage(e, rankListMessages.rankfind.rankAbove(res.rksRank, res.totNum, rks), { at: true })
+                await sendMessage(e, rankListMessages.rankfind.rankAbove(res.rksRank, res.totNum, rks), { at: true })
                 return true
             }
         }
@@ -176,7 +167,7 @@ export class phiRankList extends phiPluginBase {
 
         let rank = await getRksRank.getRankByRks(rks)
 
-        sendMessage(e, rankListMessages.rankfind.rankAboveOrEqual(totDataNum, rank, rks), { at: true })
+        await sendMessage(e, rankListMessages.rankfind.rankAboveOrEqual(totDataNum, rank, rks), { at: true })
 
         return true
     }

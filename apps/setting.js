@@ -1,3 +1,4 @@
+import { denyAccess } from '../components/command/executeCommand.js'
 import Config from '../components/Config.js'
 import picmodle from '../model/render/picmodle.js'
 import getInfo from '../model/game/getInfo.js'
@@ -7,7 +8,6 @@ import { USER_SETTING_META, USER_SETTING_OPTIONS } from '../model/game/constNum.
 import themeManager from '../model/theme/manager.js'
 import themeUseService, { marketThemeErrorMessage } from '../model/theme/useService.js'
 import { getThemeInstallRequesterId } from '../model/theme/installGuard.js'
-import getBanGroup from '../model/user/getBanGroup.js'
 import { isApiCapabilityEnabled } from '../model/user/apiPermission.js'
 import { buildQuickCommandSectionsMarkdown, sendMessage } from '../model/render/message.js'
 import { menus, settingMessages, marketMessages } from '../model/render/messages.js'
@@ -30,10 +30,13 @@ export class phihelp extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](pgr|PGR|屁股肉|phi|Phi|(${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(用户设置|个人设置|mysetting|myset)(\\s*.*)?$`,
+                    access: { feature: 'help', denied: settingMessages.showUserSetting.banned },
+                    writesUserData: true,
                     fnc: 'showUserSetting'
                 },
                 {
                     reg: `^[#/](pgr|PGR|屁股肉|phi|Phi|(${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(设置|set).*$`,
+                    masterOnly: true,
                     fnc: 'set'
                 }
             ]
@@ -47,9 +50,6 @@ export class phihelp extends phiPluginBase {
      * @returns 
      */
     async set(e) {
-        if (!e.isMaster) {
-            return false;
-        }
         let schemas = configInfo.schemas
 
         /**修改设置部分 */
@@ -185,7 +185,7 @@ export class phihelp extends phiPluginBase {
         }
         // console.info(data)
         let plugin_data = await getNotes.getNotesData(e.user_id)
-        sendMessage(e, settingMessages.set.finalMessage({ image: await picmodle.common(e, 'setting', {
+        await sendMessage(e, settingMessages.set.finalMessage({ image: await picmodle.common(e, 'setting', {
                 data,
                 background: getInfo.getill(getInfo.illlist[Number((Math.random() * (getInfo.illlist.length - 1)).toFixed(0))]),
                 theme: plugin_data?.theme || 'star'
@@ -197,10 +197,6 @@ export class phihelp extends phiPluginBase {
      * @param {botEvent} e
      */
     async showUserSetting(e) {
-        if (await getBanGroup.get(e, 'help')) {
-            sendMessage(e, settingMessages.showUserSetting.banned, { at: true })
-            return false
-        }
         let pluginData = await getNotes.getNotesData(e.user_id)
 
         /**@type {Record<'theme' | 'b30AvgKind' | 'b30AvgColor' | 'allowApiUsage' | 'showB30Analysis', string[]>} */
@@ -309,7 +305,7 @@ export class phihelp extends phiPluginBase {
             const args = normalized.split(' ')
 
             if (args.length < 2) {
-                sendMessage(e, settingMessages.showUserSetting.missingArgs(usage), { at: true })
+                await sendMessage(e, settingMessages.showUserSetting.missingArgs(usage), { at: true })
                 return true
             }
 
@@ -327,14 +323,11 @@ export class phihelp extends phiPluginBase {
             }
 
             if (!settingKey) {
-                sendMessage(e, settingMessages.showUserSetting.unknownSetting(args[0], usage), { at: true })
+                await sendMessage(e, settingMessages.showUserSetting.unknownSetting(args[0], usage), { at: true })
                 return true
             }
 
-            if (settingKey === 'theme' && await getBanGroup.get(e, 'theme')) {
-                sendMessage(e, settingMessages.showUserSetting.themeBanned, { at: true })
-                return false
-            }
+            if (settingKey === 'theme' && await denyAccess(e, 'theme', settingMessages.showUserSetting.themeBanned)) return true
 
             /** 主题选项动态合并内置 + 自定义主题，其余设置项保持静态数据源 */
             /** @param {string} key */
@@ -362,10 +355,10 @@ export class phihelp extends phiPluginBase {
                 && (!optionMap[canonicalValue] || selectedTheme?.marketInstalled)
             if (shouldPrepareTheme) {
                 if (!selectedTheme && !isApiCapabilityEnabled('customTheme')) {
-                    sendMessage(e, settingMessages.showUserSetting.themeApiDisabled, { at: true })
+                    await sendMessage(e, settingMessages.showUserSetting.themeApiDisabled, { at: true })
                     return true
                 }
-                sendMessage(e, settingMessages.showUserSetting.preparingTheme(canonicalValue), { at: true })
+                await sendMessage(e, settingMessages.showUserSetting.preparingTheme(canonicalValue), { at: true })
                 try {
                     await themeUseService.use(canonicalValue, { requesterId: getThemeInstallRequesterId(e) })
                     // 下载期间用户数据可能已由其他命令更新；保存前重新读取，避免覆盖并发修改。
@@ -373,14 +366,14 @@ export class phihelp extends phiPluginBase {
                     optionMap = /** @type {Record<string, { title: string, description: string }>} */ (getOptions(settingKey))
                     optionKeys = Object.keys(optionMap)
                 } catch (error) {
-                    sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
+                    await sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
                     return true
                 }
             }
 
             if (!optionMap[canonicalValue]) {
                 const optionalValues = optionKeys.map((value, index) => `${index}. ${value}`).join(' / ')
-                sendMessage(e, settingMessages.showUserSetting.invalidValue(valueInputRaw, USER_SETTING_META[settingKey].title, optionalValues), { at: true })
+                await sendMessage(e, settingMessages.showUserSetting.invalidValue(valueInputRaw, USER_SETTING_META[settingKey].title, optionalValues), { at: true })
                 return true
             }
 
@@ -393,11 +386,11 @@ export class phihelp extends phiPluginBase {
                 pluginData[settingKey] = canonicalValue
             }
             if (!getNotes.putNotesData(e.user_id, pluginData)) {
-                sendMessage(e, settingMessages.showUserSetting.saveFailed, { at: true })
+                await sendMessage(e, settingMessages.showUserSetting.saveFailed, { at: true })
                 return true
             }
 
-            sendMessage(e, settingMessages.showUserSetting.success(USER_SETTING_META[settingKey].title, optionMap[canonicalValue].title), { at: true })
+            await sendMessage(e, settingMessages.showUserSetting.success(USER_SETTING_META[settingKey].title, optionMap[canonicalValue].title), { at: true })
         }
 
         /**
@@ -472,7 +465,7 @@ export class phihelp extends phiPluginBase {
             ]
         }
 
-        sendMessage(e, {
+        await sendMessage(e, {
             image: await picmodle.common(e, 'setting', {
                 ...data,
                 background: getInfo.getill(getInfo.illlist[Number((Math.random() * (getInfo.illlist.length - 1)).toFixed(0))]),

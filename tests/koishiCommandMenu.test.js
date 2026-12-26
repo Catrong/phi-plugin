@@ -1,3 +1,4 @@
+import { scorePatterns } from '../model/game/scoreCommand.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
@@ -20,13 +21,13 @@ function actualRules(head, calls) {
     const directory = new URL('../apps/', import.meta.url)
     return fs.readdirSync(directory).filter(file => file.endsWith('.js')).map(file => {
         const source = ts.createSourceFile(file, fs.readFileSync(new URL(file, directory), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-        const scope = vm.createContext({ Config: { getUserCfg: () => head } })
+        const scope = vm.createContext({ scorePatterns, Config: { getUserCfg: () => head } })
         /** @type {any} */
         const instance = { rule: [] }
         const key = file.slice(0, -3)
         /** @param {any} node */
         function visit(node) {
-            if (ts.isVariableDeclaration(node) && node.initializer && ['getPrefix', 'games'].includes(node.name.getText(source))) {
+            if (ts.isVariableDeclaration(node) && node.initializer && ['getPrefix', 'gamePatterns', 'games', 'patterns'].includes(node.name.getText(source))) {
                 scope[node.name.getText(source)] = vm.runInContext(`(${node.initializer.getText(source)})`, scope)
             }
             if (ts.isObjectLiteralExpression(node)) {

@@ -191,7 +191,7 @@ test('解绑、清理数据和恢复备份向宿主提供字符串超时提示',
     const manage = new phiset()
     const restore = t.mock.fn((name = '', isGroup = false, timeout = 0, timeoutMsg = '') => undefined)
     manage.setContext = restore
-    manage.restore(event())
+    await manage.restore(event())
     assert.equal(restore.mock.callCount(), 1)
     assert.equal(typeof restore.mock.calls[0].arguments[3], 'string')
 })

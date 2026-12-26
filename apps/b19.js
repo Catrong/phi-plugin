@@ -1,3 +1,7 @@
+import { limitedScoreView } from '../model/render/limitedScoreView.js'
+import { filteredScores } from '../model/game/filteredScores.js'
+import { scorePatterns, parseAccuracy, parseTarget, limitedScores } from '../model/game/scoreCommand.js'
+import { publicSave } from '../model/user/commandSave.js'
 import common from '../components/common.js'
 import Config from '../components/Config.js';
 import send from '../model/render/send.js';
@@ -8,7 +12,6 @@ import getInfo from '../model/game/getInfo.js';
 import { allLevel, ChallengeModeName, LevelNum } from '../model/game/constNum.js';
 import getNotes from '../model/user/getNotes.js';
 import getPic from '../model/render/getPic.js';
-import getBanGroup from '../model/user/getBanGroup.js';
 import makeRequest from '../model/api/makeRequest.js';
 import { buildB30AnalysisView } from '../model/game/b30AnalysisView.js';
 import { analyzeChartTags } from '../model/api/chartTagSnapshot.js';
@@ -35,6 +38,7 @@ const Level = ['EZ', 'HD', 'IN', 'AT'] //存档的难度映射
 
 export class phib19 extends phiPluginBase {
     constructor() {
+        const patterns = scorePatterns(Config.getUserCfg("config", "cmdhead"))
         super({
             name: 'phi-b19',
             dsc: 'phigros b30查询',
@@ -43,46 +47,57 @@ export class phib19 extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})\\s*analysis\\s*$`,
+                    access: { feature: 'b19', denied: b19Messages.banned },
                     fnc: 'analysis'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)((b|B)\\s*[0-9]+|rks|pgr|RKS|PGR).*$`,
+                    reg: patterns.b19,
+                    access: { feature: 'b19', denied: b19Messages.banned },
                     fnc: 'b19'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(p|x|fc|P|X|FC)\\s*[0-9]+.*$`,
+                    reg: patterns.p30,
+                    access: { feature: 'p30', denied: b19Messages.banned },
                     fnc: 'p30'
                 },
                 {
                     reg: `^[#/杠刚钢纲](${Config.getUserCfg('config', 'cmdhead')})(\\s*)[a啊阿批屁劈]\\s*((b|B)[0-9]+|[比必币]([0-9]+|三零))$`,
+                    access: { feature: 'arcgrosB19', denied: b19Messages.banned },
                     fnc: 'arcgrosB19'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)lmtacc.*$`,
+                    reg: patterns.lmtAcc,
+                    access: { feature: 'lmtAcc', denied: b19Messages.banned },
                     fnc: 'lmtAcc'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)越级?.*$`,
+                    access: { feature: 'b19', denied: b19Messages.banned },
                     fnc: 'overLevelB30'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)best(\\s*)[1-9]?[0-9]?$`,
+                    access: { feature: 'bestn', denied: b19Messages.banned },
                     fnc: 'bestn'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(score|单曲成绩)[1-2]?.*$`,
+                    access: { feature: 'singlescore', denied: b19Messages.banned },
                     fnc: 'singlescore'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(suggest|推分(建议)?).*$`,
+                    access: { feature: 'suggest', denied: b19Messages.banned },
                     fnc: 'suggest'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)chap.*$`,
+                    access: { feature: 'chap', denied: b19Messages.banned },
                     fnc: 'chap'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(achievement|ahv)\\s*[0-9]+\\s*(-v\\s*\\S*)?$`,
+                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(?:achievement|ahv)\\s*(?<difficulty>[0-9]+)\\s*(?:-v\\s*(?<version>\\S+))?$`,
+                    access: { feature: 'achievement', denied: b19Messages.banned },
                     fnc: 'achievement'
                 }
             ]
@@ -91,10 +106,6 @@ export class phib19 extends phiPluginBase {
 
     /** @param {botEvent} e */
     async analysis(e) {
-        if (await getBanGroup.get(e, 'b19')) {
-            await sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
         if (!isApiCapabilityConfigured('scoreStatistics')) {
             await sendMessage(e, { text: '谱面分析需要启用成绩统计 API。' }, { at: true })
             return true
@@ -123,7 +134,7 @@ export class phib19 extends phiPluginBase {
             await sendMessage(e, { image }, { at: true })
         } catch (error) {
             logger.error('[phi-plugin][analysis]', error)
-            await sendMessage(e, { text: `谱面分析失败：${error instanceof Error ? error.message : String(error)}` }, { at: true })
+            await sendMessage(e, { text: `谱面分析暂时不可用，请稍后重试。` }, { at: true })
         }
         return true
     }
@@ -134,51 +145,30 @@ export class phib19 extends phiPluginBase {
      * @returns 
      */
     async b19(e) {
-        const credentials = UserCredentials.fromEvent(e)
-
-        if (await getBanGroup.get(e, 'b19')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
+        const { args, count } = this.commandArgs('b19', e)
+        const target = parseTarget(args)
+        if (!target) {
+            await sendMessage(e, { text: '请使用 -id 加一个数字用户 ID。' }, { at: true })
+            return true
         }
-        let save;
-        let msg = e.msg
-
-        let askOtherId = msg.match(/-id\s+([0-9]+)/i)
-        msg = msg.replace(askOtherId?.[0] || '', '')
-
-        if (askOtherId && await canUseApi(e)) {
-            let otherId = /** @type {apiUserId} */ (askOtherId[1]);
-
-            try {
-                save = await credentials.getCloudSaveByApiId(otherId);
-                if (!save) throw new Error('API未返回存档')
-            } catch (err) {
-                sendMessage(e, b19Messages.b19.otherSaveFailed(otherId, err), { at: true });
-                return true;
-            }
-        } else {
-            save = (await send.getsave_result(e) || {}).save
-            if (!save) {
+        const nnum = Math.min(Math.max(Number(count ?? 33), 33), Config.getUserCfg('config', 'B19MaxNum'))
+        let save
+        if (target.id) {
+            const result = await publicSave(e, target.id)
+            if (!result.ok) {
+                const reply = result.reason === 'API_DENIED'
+                    ? { text: '查询其他用户需要启用在线成绩 API 并允许使用。' }
+                    : b19Messages.b19.otherSaveFailed(target.id)
+                await sendMessage(e, reply, { at: true })
                 return true
             }
-
+            save = result.save
+        } else {
+            save = (await send.getsave_result(e) || {}).save
+            if (!save) return true
         }
-
-        let err = save.checkNoInfo()
-
-
-        let numMsg = e.msg.match(/^.*?(b|rks|pgr)[0-9]*/i)?.[0]
-
-        let nnum = Number(numMsg?.replace(/^.*?(b|rks|pgr)/i, '') ?? 33)
-        if (!nnum) {
-            nnum = 33
-        }
-
-        nnum = Math.max(nnum, 33)
-        nnum = Math.min(nnum, Config.getUserCfg('config', 'B19MaxNum'))
-
-        let bksong = msg.replace(/^.*?(b|rks|pgr)[0-9]*\s*/g, '')
-
+        const err = save.checkNoInfo()
+        let bksong = target.background
         if (bksong) {
             let songId = getInfo.fuzzysongsnick(bksong)[0]
             if (songId) {
@@ -192,7 +182,7 @@ export class phib19 extends phiPluginBase {
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild')) {
-            sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
         }
 
 
@@ -210,7 +200,7 @@ export class phib19 extends phiPluginBase {
                     tagAnalysis = await analyzeChartTags(save.getPool())
                 } catch (error) {
                     logger.warn('[phi-plugin] B30 标签分析失败', error)
-                    await sendMessage(e, { text: `谱面分析失败：${error instanceof Error ? error.message : String(error)}` }, { at: true })
+                    await sendMessage(e, { text: `谱面分析暂时不可用，请稍后重试。` }, { at: true })
                 }
             }
             b30Analysis = {
@@ -283,7 +273,7 @@ export class phib19 extends phiPluginBase {
             b30Analysis,
         }
         const img = await picmodle.b19(e, data)
-        sendMessage(e, b19Messages.b19.finalMessage(img, err, changed), { at: true })
+        await sendMessage(e, b19Messages.b19.finalMessage(img, err, changed), { at: true })
     }
 
     /**
@@ -292,28 +282,11 @@ export class phib19 extends phiPluginBase {
      * @returns 
      */
     async p30(e) {
-
-        if (await getBanGroup.get(e, 'p30')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
-
-        let { save } = await send.getsave_result(e) || {}
-        if (!save) {
-            return true
-        }
-
-        let match = e.msg.match(/^.*?(p|x|fc)\s*([0-9]+)/i)
-        let nnum = Number(match?.[2] || 33)
-        if (!nnum) {
-            nnum = 33
-        }
-
-        nnum = Math.max(nnum, 33)
-        nnum = Math.min(nnum, Config.getUserCfg('config', 'B19MaxNum'))
-
-        let bksong = e.msg.replace(/^.*?(p|x|fc)\s*[0-9]+\s*/i, '')
-
+        const { count, mode, args } = this.commandArgs('p30', e)
+        const nnum = Math.min(Math.max(Number(count), 33), Config.getUserCfg('config', 'B19MaxNum'))
+        const { save } = await send.getsave_result(e) || {}
+        if (!save) return true
+        let bksong = args.trim()
         if (bksong) {
             let songId = getInfo.fuzzysongsnick(bksong)[0]
             if (songId) {
@@ -328,73 +301,11 @@ export class phib19 extends phiPluginBase {
 
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
 
-        let save_b19;
-        let spInfo = [];
-
-        const type = e.msg.match(/^.*?(p|x|fc)\s*([0-9]+)/i)?.[1].toLowerCase();
-        switch (type) {
-            case 'p': {
-                save_b19 = await save.getBestWithLimit(nnum, [{ type: 'acc', value: [100, 100] }])
-                spInfo.push("All Perfect Mode");
-                break;
-            }
-            case 'fc': {
-                save_b19 = await save.getBestWithLimit(nnum, [{ type: 'custom', value: (record) => ((record.fc === true) && (record.score != 1e6)) }], false)
-                spInfo.push("Full Combo Mode");
-                break;
-            }
-            case 'x': {
-                save_b19 = await save.getBestWithLimit(nnum, [{
-                    type: 'custom',
-                    value: (record) => {
-                        return fCompute.comJust1Good(record.score, getInfo.ori_info[record.id]?.chart?.[record.rank]?.combo || 1e9)
-                    }
-                }], false)
-                spInfo.push("1 Good Mode");
-                break;
-            }
-            default: {
-                save_b19 = await save.getBestWithLimit(nnum, [{ type: 'acc', value: [100, 100] }])
-                spInfo.push("All Perfect Mode");
-            }
-        }
-
-        let stats = await save.getStats()
-
-
-        // let dan = await get.getDan(e.user_id)
-        let money = save.gameProgress.money
-        let gameuser = {
-            avatar: getInfo.idgetavatar(save.gameuser.avatar),
-            ChallengeMode: Math.floor(save.saveInfo.summary.challengeModeRank / 100),
-            ChallengeModeRank: save.saveInfo.summary.challengeModeRank % 100,
-            rks: save_b19.com_rks,
-            data: `${money[4] ? `${money[4]}PiB ` : ''}${money[3] ? `${money[3]}TiB ` : ''}${money[2] ? `${money[2]}GiB ` : ''}${money[1] ? `${money[1]}MiB ` : ''}${money[0] ? `${money[0]}KiB ` : ''}`,
-            selfIntro: save.gameuser.selfIntro,
-            backgroundUrl: await getInfo.getBackground(save.gameuser.background),
-            PlayerId: fCompute.convertRichText(save.saveInfo.PlayerId),
-            // dan: dan,
-        }
-
-        let data = {
-            phi: save_b19.phi,
-            b19_list: save_b19.b19_list,
-            PlayerId: gameuser.PlayerId,
-            Rks: save_b19.com_rks.toFixed(4),
-            Date: save.saveInfo.summary.updatedAt,
-            ChallengeMode: Math.floor(save.saveInfo.summary.challengeModeRank / 100),
-            ChallengeModeRank: save.saveInfo.summary.challengeModeRank % 100,
-            // dan: await get.getDan(e.user_id),
-            background: bksong || getInfo.getill(getInfo.illlist[Number((Math.random() * (getInfo.illlist.length - 1)).toFixed(0))], 'blur'),
-            theme: plugin_data?.theme || 'star',
-            gameuser,
-            nnum,
-            stats,
-            spInfo,
-        }
-        sendMessage(e, b19Messages.p30.finalMessage(await picmodle.b19(e, data), save_b19.com_rks, save.saveInfo.summary.rankingScore), { at: true })
+        const { scores, spInfo } = await filteredScores(save, nnum, mode)
+        const reply = await limitedScoreView(e, save, scores, { nnum, theme: plugin_data.theme, spInfo, bksong })
+        await sendMessage(e, reply, { at: true })
     }
 
     /**
@@ -404,10 +315,12 @@ export class phib19 extends phiPluginBase {
      */
     async arcgrosB19(e) {
 
-        if (await getBanGroup.get(e, 'arcgrosB19')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
+        let numMsg = e.msg.match(/(b|B)[0-9]*/g)
+        let nnum = numMsg ? Number(numMsg[0].replace(/(b|B)/g, '')) - 1 : 32
+        if (!nnum) { nnum = 32 }
+
+        nnum = Math.max(nnum, 30)
+        nnum = Math.min(nnum, Config.getUserCfg('config', 'B19MaxNum'))
 
         let { save } = await send.getsave_result(e) || {}
         if (!save) {
@@ -417,13 +330,6 @@ export class phib19 extends phiPluginBase {
 
         let err = save.checkNoInfo()
 
-
-        let numMsg = e.msg.match(/(b|B)[0-9]*/g)
-        let nnum = numMsg ? Number(numMsg[0].replace(/(b|B)/g, '')) - 1 : 32
-        if (!nnum) { nnum = 32 }
-
-        nnum = Math.max(nnum, 30)
-        nnum = Math.min(nnum, Config.getUserCfg('config', 'B19MaxNum'))
 
         let save_b19 = await save.getB19(e, nnum)
 
@@ -488,7 +394,7 @@ export class phib19 extends phiPluginBase {
             nnum: nnum,
         }
 
-        sendMessage(e, b19Messages.b19.finalMessage(await picmodle.arcgros_b19(e, data), err, changed), { at: true })
+        await sendMessage(e, b19Messages.b19.finalMessage(await picmodle.arcgros_b19(e, data), err, changed), { at: true })
     }
 
     /**
@@ -497,69 +403,25 @@ export class phib19 extends phiPluginBase {
      * @returns 
      */
     async lmtAcc(e) {
-        if (await getBanGroup.get(e, 'lmtAcc')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
+        const { args } = this.commandArgs('lmtAcc', e)
+        const acc = parseAccuracy(args)
+        if (acc === null) {
+            await sendMessage(e, b19Messages.lmtAcc.invalidAcc(args.trim()), { at: true })
+            return true
         }
-
-        let { save } = await send.getsave_result(e) || {}
-        if (!save) {
-            return false
-        }
-
-
-        let acc = Number(e.msg.replace(/^.*lmtacc\s*/g, ''))
-
-        if (!acc || acc < 0 || acc > 100) {
-            sendMessage(e, b19Messages.lmtAcc.invalidAcc(e.msg.replace(/^.*lmtacc\s*/g, '')), { at: true })
-            return false
-        }
-
-
-        let nnum = 33
-
+        const { save } = await send.getsave_result(e) || {}
+        if (!save) return true
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
 
-        let save_b19 = await save.getBestWithLimit(nnum, [{ type: 'acc', value: [acc, 100] }])
-        let stats = await save.getStats()
-
-
-        // let dan = await get.getDan(e.user_id)
-        let money = save.gameProgress.money
-        let gameuser = {
-            avatar: getInfo.idgetavatar(save.gameuser.avatar),
-            ChallengeMode: Math.floor(save.saveInfo.summary.challengeModeRank / 100),
-            ChallengeModeRank: save.saveInfo.summary.challengeModeRank % 100,
-            rks: save_b19.com_rks,
-            data: `${money[4] ? `${money[4]}PiB ` : ''}${money[3] ? `${money[3]}TiB ` : ''}${money[2] ? `${money[2]}GiB ` : ''}${money[1] ? `${money[1]}MiB ` : ''}${money[0] ? `${money[0]}KiB ` : ''}`,
-            selfIntro: save.gameuser.selfIntro,
-            backgroundUrl: await getInfo.getBackground(save.gameuser.background),
-            PlayerId: fCompute.convertRichText(save.saveInfo.PlayerId),
-            // dan: dan,
-        }
-
-        let data = {
-            phi: save_b19.phi,
-            b19_list: save_b19.b19_list,
-            PlayerId: gameuser.PlayerId,
-            Rks: save_b19.com_rks.toFixed(4),
-            Date: save.saveInfo.summary.updatedAt,
-            ChallengeMode: Math.floor(save.saveInfo.summary.challengeModeRank / 100),
-            ChallengeModeRank: save.saveInfo.summary.challengeModeRank % 100,
-            // dan: await get.getDan(e.user_id),
-            background: getInfo.getill(getInfo.illlist[Number((Math.random() * (getInfo.illlist.length - 1)).toFixed(0))], 'blur'),
-            theme: plugin_data?.theme || 'star',
-            gameuser,
-            nnum,
-            stats,
-            spInfo: [`ACC is limited to ${acc}%`],
-        }
-
-        sendMessage(e, b19Messages.p30.finalMessage(await picmodle.b19(e, data), save_b19.com_rks, save.saveInfo.summary.rankingScore), { at: true })
+        const { scores, nnum } = await limitedScores(save, acc)
+        const reply = await limitedScoreView(e, save, scores, {
+            nnum, theme: plugin_data.theme, spInfo: ['ACC is limited to ' + acc + '%'],
+        })
+        await sendMessage(e, reply, { at: true })
 
     }
 
@@ -569,16 +431,6 @@ export class phib19 extends phiPluginBase {
      * @returns
      */
     async overLevelB30(e) {
-        if (await getBanGroup.get(e, 'b19')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
-
-        let { save } = await send.getsave_result(e) || {}
-        if (!save) {
-            return false
-        }
-
         /**是否计入Flick */
         let withFlick = /(?:越级?\s*(?:b\s*)?[0-9]*\s*)(flick|fl|fk|划键|划)\s*$/i.test(e.msg)
 
@@ -588,6 +440,11 @@ export class phib19 extends phiPluginBase {
             nnum = 30
         }
         nnum = Math.min(nnum, Config.getUserCfg('config', 'B19MaxNum'))
+
+        let { save } = await send.getsave_result(e) || {}
+        if (!save) {
+            return false
+        }
 
         /**预先合并曲目信息，避免逐条成绩查找时重复展开 */
         const allCharts = getInfo.ori_info
@@ -605,14 +462,14 @@ export class phib19 extends phiPluginBase {
         let save_b19 = await save.getBestWithLimit(nnum, [{ type: 'custom', value: overLevelLimit }], false)
 
         if (!save_b19.b19_list.length) {
-            sendMessage(e, b19Messages.overLevelB30.noOverLevel(withFlick), { at: true })
+            await sendMessage(e, b19Messages.overLevelB30.noOverLevel(withFlick), { at: true })
             return true
         }
 
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
 
         let stats = await save.getStats()
 
@@ -666,7 +523,7 @@ export class phib19 extends phiPluginBase {
         }
 
         let sum_rks = save_b19.b19_list.reduce((sum, x) => sum + Number(x?.rks || 0), 0)
-        sendMessage(e, b19Messages.overLevelB30.finalMessage(
+        await sendMessage(e, b19Messages.overLevelB30.finalMessage(
             await picmodle.b19(e, data),
             (sum_rks / save_b19.b19_list.length).toFixed(4),
             save.saveInfo.summary.rankingScore
@@ -681,16 +538,6 @@ export class phib19 extends phiPluginBase {
      */
     async bestn(e) {
 
-        if (await getBanGroup.get(e, 'bestn')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-        }
-
-        const { save } = await send.getsave_result(e) || {}
-
-        if (!save) {
-            return true
-        }
-
         let numMsg = e.msg.replace(/[#/](.*?)(best)(\s*)/g, '')
 
         if (Number(numMsg) % 1 != 0) {
@@ -702,6 +549,12 @@ export class phib19 extends phiPluginBase {
 
         if (!num)
             num = 19 //未指定默认b19
+
+        const { save } = await send.getsave_result(e) || {}
+
+        if (!save) {
+            return true
+        }
 
         const { b19_list, phi } = await save.getB19(e, num)
 
@@ -747,11 +600,6 @@ export class phib19 extends phiPluginBase {
      */
     async singlescore(e) {
 
-        if (await getBanGroup.get(e, 'singlescore')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
-
         let song = e.msg.replace(/[#/](.*?)(score|单曲成绩)[1-2]?(\s*)/g, '')
 
         let difArgs = song.match(/-dif\s+(EZ|HD|IN|AT)/i)?.[0];
@@ -777,12 +625,12 @@ export class phib19 extends phiPluginBase {
         }
 
         if (!song) {
-            sendMessage(e, b19Messages.singlescore.specifySong(), { at: true })
+            await sendMessage(e, b19Messages.singlescore.specifySong(), { at: true })
             return true
         }
         const songIds = getInfo.fuzzysongsnick(song)
         if (!songIds[0]) {
-            sendMessage(e, b19Messages.singlescore.songNotFound(song), { at: true })
+            await sendMessage(e, b19Messages.singlescore.songNotFound(song), { at: true })
             return true
         }
         if (songIds.length > 1) {
@@ -791,7 +639,7 @@ export class phib19 extends phiPluginBase {
                 unRank: unRankArgs,
                 orderBy: orderByArgs
             }
-            this.choseMutiNick(e, songIds, options, (e, songId, options) => { getScore(songId, e, options); })
+            await this.choseMutiNick(e, songIds, options, (e, songId, options) => getScore(songId, e, options))
         } else {
             await getScore(songIds[0], e, {
                 dif: difArgs,
@@ -809,19 +657,9 @@ export class phib19 extends phiPluginBase {
      */
     async suggest(e) {
 
-        if (await getBanGroup.get(e, 'suggest')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
-
-        const { save } = await send.getsave_result(e) || {}
-
-        if (!save) {
-            return true
-        }
-
-        /**处理范围要求 */
         let { range, isask, scoreAsk } = fCompute.match_request(e.msg)
+        const { save } = await send.getsave_result(e) || {}
+        if (!save) return true
 
         /**取出信息 */
         let Record = save.gameRecord
@@ -960,7 +798,7 @@ export class phib19 extends phiPluginBase {
         }
 
         if (data.length > Config.getUserCfg('config', 'listScoreMaxNum')) {
-            sendMessage(e, b19Messages.suggest.tooMany(data.length, Config.getUserCfg('config', 'listScoreMaxNum')), { at: true })
+            await sendMessage(e, b19Messages.suggest.tooMany(data.length, Config.getUserCfg('config', 'listScoreMaxNum')), { at: true })
         }
 
         data.splice(Config.getUserCfg('config', 'listScoreMaxNum'))
@@ -975,7 +813,7 @@ export class phib19 extends phiPluginBase {
 
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
-        sendMessage(e, b19Messages.suggest.finalMessage({
+        await sendMessage(e, b19Messages.suggest.finalMessage({
             image: await picmodle.common(e, 'suggest', {
                 head_title: "推分建议",
                 song: data,
@@ -1000,10 +838,6 @@ export class phib19 extends phiPluginBase {
      */
     async chap(e) {
 
-        if (await getBanGroup.get(e, 'chap')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
         let msg = e.msg.replace(/^[#/].*chap\s*/, '').toUpperCase()
         if (msg == 'HELP' || !msg) {
             /** 章节帮助图由模板渲染；章节数据异常时回退到内置静态图 */
@@ -1011,7 +845,7 @@ export class phib19 extends phiPluginBase {
             const image = chapters.length
                 ? await picmodle.chapHelp(e, { chapters })
                 : getPic.getimg('chapHelp')
-            sendMessage(e, b19Messages.chap.helpMessage(image), { at: true })
+            await sendMessage(e, b19Messages.chap.helpMessage(image), { at: true })
             return true
         }
 
@@ -1023,7 +857,7 @@ export class phib19 extends phiPluginBase {
         let chap = fCompute.fuzzySearch(msg, getInfo.chapNick)[0]?.value
 
         if (!chap && msg != 'ALL') {
-            sendMessage(e, b19Messages.chap.notFound(msg), { at: true })
+            await sendMessage(e, b19Messages.chap.notFound(msg), { at: true })
             return false
         }
 
@@ -1115,7 +949,7 @@ export class phib19 extends phiPluginBase {
             }
         }
 
-        sendMessage(e, b19Messages.chap.finalMessage({
+        await sendMessage(e, b19Messages.chap.finalMessage({
             image: await picmodle.chap(e, {
                 player: { id: save.saveInfo.PlayerId },
                 count,
@@ -1134,26 +968,12 @@ export class phib19 extends phiPluginBase {
      * @param {botEvent} e 
      */
     async achievement(e) {
-        if (await getBanGroup.get(e, 'achievement')) {
-            sendMessage(e, b19Messages.banned, { at: true })
-            return false
-        }
 
-        let { save } = await send.getsave_result(e) || {}
-        if (!save) {
-            return false
-        }
-
-        const difMatch = e.msg.match(/[0-9]+/)
-        let dif = Number(difMatch?.[0])
-
-        if (!difMatch) {
-            sendMessage(e, b19Messages.achievement.specifyDifficulty(), { at: true, quote: true })
-            return false
-        }
+        const { difficulty, version: matchVersion } = this.commandArgs('achievement', e)
+        const dif = Number(difficulty)
 
         if (dif > getInfo.MAX_DIFFICULTY) {
-            sendMessage(e, b19Messages.achievement.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
+            await sendMessage(e, b19Messages.achievement.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
             return false
         }
 
@@ -1162,19 +982,18 @@ export class phib19 extends phiPluginBase {
         // #ahv 0 等同于 #ahv 1，#ahv 18 等同于 #ahv 17
         const tableDif = getTableDifficulty(dif)
 
-        let matchVersion = e.msg.match(/-v\s*(\S+)/i)?.[1];
         let matchVerCode = 0;
         if (matchVersion) {
             if (matchVersion.includes('.')) {
                 if (!getInfo.versionInfoByLabel[matchVersion]) {
-                    sendMessage(e, b19Messages.achievement.versionNotFound(matchVersion), { at: true })
+                    await sendMessage(e, b19Messages.achievement.versionNotFound(matchVersion), { at: true })
                     return true
                 }
                 matchVerCode = getInfo.versionInfoByLabel[matchVersion].version_code
             } else {
                 let verCodeNum = Number(matchVersion)
                 if (!getInfo.versionInfoByCode[verCodeNum]) {
-                    sendMessage(e, b19Messages.achievement.versionNotFound(matchVersion), { at: true })
+                    await sendMessage(e, b19Messages.achievement.versionNotFound(matchVersion), { at: true })
                     return true
                 }
                 matchVerCode = verCodeNum
@@ -1186,10 +1005,12 @@ export class phib19 extends phiPluginBase {
         const versionInfo = getInfo.versionInfoByCode[matchVerCode]
         if (!versionInfo) {
             console.error(`[phi-plugin] 版本信息获取失败，versionCode: ${matchVerCode}`);
-            sendMessage(e, b19Messages.achievement.unknownError, { at: true })
+            await sendMessage(e, b19Messages.achievement.unknownError, { at: true })
             return true
         }
 
+        const { save } = await send.getsave_result(e) || {}
+        if (!save) return true
         let pluginData = await getNotes.getNotesData(e.user_id)
         const data = {
             title: {
@@ -1230,7 +1051,7 @@ export class phib19 extends phiPluginBase {
 
         }
 
-        sendMessage(e, b19Messages.achievement.finalMessage({ image: await picmodle.common(e, 'table', data) }), { at: true })
+        await sendMessage(e, b19Messages.achievement.finalMessage({ image: await picmodle.common(e, 'table', data) }), { at: true })
     }
 }
 
@@ -1252,7 +1073,7 @@ async function getScore(songId, e, args = {}) {
 
     const info = getInfo.info(songId, true)
     if (!info) {
-        sendMessage(e, b19Messages.getScore.infoNotFound(songId), { at: true })
+        await sendMessage(e, b19Messages.getScore.infoNotFound(songId), { at: true })
         return true
     }
 
@@ -1262,7 +1083,7 @@ async function getScore(songId, e, args = {}) {
     let songRecord = Record[songId]
 
     if (!songRecord) {
-        sendMessage(e, b19Messages.getScore.noRecord(info.song), { at: true })
+        await sendMessage(e, b19Messages.getScore.noRecord(info.song), { at: true })
         return true
     }
 
@@ -1415,7 +1236,7 @@ async function getScore(songId, e, args = {}) {
     }
 
 
-    sendMessage(e, b19Messages.getScore.finalMessage(
+    await sendMessage(e, b19Messages.getScore.finalMessage(
         { image: await picmodle.score(e, data, 1) },
         { id: songId, ranks: Object.keys(info.chart || {}) },
     ), { at: true })

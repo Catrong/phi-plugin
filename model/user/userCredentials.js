@@ -1,5 +1,4 @@
 import logger from '../../components/Logger.js'
-import { Config } from '../../components/index.js'
 import platform from '../../components/platform/index.js'
 import PhigrosUser from '../../lib/PhigrosUser.js'
 import { canUseApi } from './apiPermission.js'
@@ -15,7 +14,6 @@ import getNotes from './getNotes.js'
 import fCompute from '../game/fCompute.js'
 import { LevelNum } from '../game/constNum.js'
 import getInfo from '../game/getInfo.js'
-import { apiWords } from '../render/messages.js'
 
 /** @typedef {{platform_name: string, platform_id: string, create_at: string, update_at: string, authentication: number, authentication_label?: string, binding_type?: 'bot'|'legacy', bot_display_name?: string, migration_notice?: string|null}} PlatformBindingInfo */
 /** @typedef {{data: any, user_id: number, phigros_token: string, api_token: string, create_at: string, update_at: string, platform_data: PlatformBindingInfo[]}} PlatformBindingsResponse */
@@ -619,7 +617,7 @@ export class UserCredentials {
             this.endpointOptions(options),
         )
         if (!response) return null
-        if (!response.saveChanged) throw new Error('首次同步未返回存档')
+        if (!response.saveChanged) throw new TypeError('首次同步未返回存档')
         const result = new Save(response.save)
         await result.init()
         return result
@@ -705,9 +703,9 @@ export class UserCredentials {
             if (history) history.add(new saveHistory(response.history))
             else history = new saveHistory(response.history)
         }
-        if (!history) throw new Error('存档同步未返回缺失的历史记录')
+        if (!history) throw new TypeError('存档同步未返回缺失的历史记录')
         const apiId = response.saveChanged ? response.save.apiId : await this.getApiId()
-        if (!apiId) throw new Error('同步存档缺少 API ID')
+        if (!apiId) throw new TypeError('同步存档缺少 API ID')
         await getSaveFromApi.putHistoryByApiId(apiId, history)
         if (await this.getSessionToken()) await this.putLocalHistory(history)
         if (response.saveChanged) {
@@ -719,7 +717,7 @@ export class UserCredentials {
             const added_rks_notes = await buildingRecord(old, result, event)
             return { save: result, history, added_rks_notes }
         } else {
-            if (!old || !modifiedAt) throw new Error('存档同步返回未更新，但本地缺少完整缓存')
+            if (!old || !modifiedAt) throw new TypeError('存档同步返回未更新，但本地缺少完整缓存')
             return { save: old, history, added_rks_notes: [0, 0] }
         }
     }
@@ -728,7 +726,7 @@ export class UserCredentials {
      * 直接从 Phigros 云存档更新当前用户的本地存档。
      * @param {phigrosToken} [sessionToken] Phigros sessionToken；省略时使用当前本地凭证
      * @param {boolean} [isGlobal] 是否使用国际服
-     * @returns {Promise<any>} 更新后的存档及增量统计
+     * @returns 更新后的存档及增量统计
      */
     async getUpdatedSaveFromLocal(sessionToken = undefined, isGlobal = undefined) {
         const event = this.requireEvent()
@@ -737,37 +735,12 @@ export class UserCredentials {
         if (!sessionToken) throw new Error('缺少 sessionToken 参数')
 
         const user = new PhigrosUser(sessionToken, isGlobal ?? old?.global)
-        try {
-            await user.getSaveInfo()
-            await user.buildRecord()
-            if (getInfo.badSave && new Save(user).equalRecord(getInfo.badSave)) {
-                notifyUser(event, '请注意，TapTap目前的云存档API疑似存在问题，已阻止本次更新，请在确保游戏内数据正常的情况下，覆盖云存档并尝试更新，如若依旧失败请耐心等待恢复。')
-                return old ? { save: old, history: await this.getLocalHistory(), added_rks_notes: [0, 0] } : undefined
-            }
-        } catch (error) {
-
-            if (error == '未找到存档QAQ！') {
-                error = apiWords.saveNotFound;
-            }
-
-            const message = `更新失败！QAQ\n${error}`
-            notifyUser(event, message)
-            logger.error(error)
-            return undefined
+        await user.getSaveInfo()
+        await user.buildRecord()
+        if (getInfo.badSave && new Save(user).equalRecord(getInfo.badSave)) {
+            throw new TypeError('检测到异常云存档，已阻止本次更新')
         }
-
-        try {
-            await this.putLocalSave(user)
-        } catch (error) {
-            notifyUser(event, `保存存档失败！${error}`)
-            logger.error(error)
-            return undefined
-        }
-
-        if (old?.session && old.session !== user.session) {
-            notifyUser(event, `检测到新的sessionToken，将自动更换本地绑定。如果需要删除当前 Bot 本地保存的存档和历史，请使用 ⌈/${Config.getUserCfg('config', 'cmdhead')} unbind⌋。`)
-        }
-
+        await this.putLocalSave(user)
         const now = new Save(user)
         const history = await this.getLocalHistory()
         history.update(now)
@@ -804,7 +777,7 @@ export class UserCredentials {
         /**API 功能关闭时不做同步，直接使用本地历史记录 */
         if (!await canUseApi(event)) {
             if (!sessionToken) {
-                notifyUser(event, '请先绑定sessionToken哦！')
+                await notifyUser(event, '请先绑定sessionToken哦！')
                 return null
             }
             return this.getLocalHistory()
@@ -868,7 +841,7 @@ async function buildingRecord(old = undefined, now, e) {
             }
         }
     }
-    getNotes.putNotesData(e.user_id, notesData)
+    getNotes.saveOrThrow(e.user_id, notesData)
 
     /**rks变化 */
     let add_rks = old ? now.saveInfo.summary.rankingScore - old.saveInfo.summary.rankingScore : 0

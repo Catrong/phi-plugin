@@ -5,6 +5,8 @@ import fs from 'fs'
 import PluginData from './pluginData.js'
 import logger from '../../components/Logger.js'
 
+export class UserDataWriteError extends Error {}
+
 export default class getNotes {
 
     /**
@@ -44,6 +46,11 @@ export default class getNotes {
      */
     static putNotesData(user_id, data) {
         return readFile.SetFile(path.join(pluginDataPath, `${user_id}_.json`), data)
+    }
+
+    /** @param {string} userId @param {PluginData} data */
+    static saveOrThrow(userId, data) {
+        if (!this.putNotesData(userId, data)) throw new UserDataWriteError('保存用户数据失败')
     }
 
     /**

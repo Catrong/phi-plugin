@@ -1,3 +1,4 @@
+import { sessionKey } from '../command/context.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
@@ -169,17 +170,6 @@ function messageToText(message) {
  */
 function asArray(message) {
     return Array.isArray(message) ? message : [message]
-}
-
-/**
- * @param {PlatformEvent} e
- * @param {boolean} isGroup
- * @returns {string}
- */
-function contextKey(e, isGroup) {
-    const platform = e.platform || 'koishi'
-    if (isGroup) return `${platform}:group:${e.group_id || e.groupId || e.chatId || ''}`
-    return `${platform}:user:${e.group_id || e.groupId || 'private'}:${e.user_id || e.userId || ''}`
 }
 
 /**
@@ -420,7 +410,7 @@ export function createKoishiAdapter(ctx, options = {}) {
                 if (owner.isStopped()) return false
                 trackHandler(this, name, owner)
                 const event = this.e
-                const key = contextKey(this.e, isGroup)
+                const key = sessionKey(this.e, isGroup)
                 const store = /** @type {Map<string, any>} */ (this[contextStoreSymbol])
                 const old = store.get(key)
                 if (old?.timer) { clearTimeout(old.timer); owner.releaseTimer(old.timer) }
@@ -429,9 +419,9 @@ export function createKoishiAdapter(ctx, options = {}) {
                     ? setTimeout(() => {
                         if (timer) owner.releaseTimer(timer)
                         const current = store.get(key)
-                        if (!current || current.name !== name) return
+                        if (!current || current.timer !== timer) return
                         store.delete(key)
-                        if (timeoutMsg) owner.reply(event, timeoutMsg).catch?.(() => { })
+                        if (timeoutMsg) owner.reply(event, timeoutMsg).catch?.(() => ctx.logger('phi-plugin').warn('会话超时消息发送失败'))
                     }, timeout * 1000)
                     : null
                 timer?.unref?.()
@@ -446,7 +436,7 @@ export function createKoishiAdapter(ctx, options = {}) {
              */
             finish(name = '', isGroup = false) {
                 if (!this.e) return false
-                const key = contextKey(this.e, isGroup)
+                const key = sessionKey(this.e, isGroup)
                 const store = /** @type {Map<string, any>} */ (this[contextStoreSymbol])
                 const current = store.get(key)
                 if (!current || (name && current.name !== name)) return false
@@ -460,7 +450,7 @@ export function createKoishiAdapter(ctx, options = {}) {
              */
             getKoishiContext(e) {
                 const store = /** @type {Map<string, any>} */ (this[contextStoreSymbol])
-                return store.get(contextKey(e, false)) || store.get(contextKey(e, true))
+                return store.get(sessionKey(e, false)) || store.get(sessionKey(e, true))
             }
         })),
         RendererBase: /** @type {import('./types.js').PlatformRendererBaseConstructor} */ (/** @type {unknown} */ (KoishiRenderer)),

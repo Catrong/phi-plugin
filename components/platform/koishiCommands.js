@@ -3,6 +3,7 @@
  * 常用功能直接注册在命令头下，其余按业务分类分组。
  * 指令只注册到 Koishi：斜线指令快照由 Commander 生成，上传交由平台适配器统一管理。
  */
+import { commandUsage } from '../command/help.js'
 import { commandSnapshot, requestCommandSync, validateDiscordCommands, validateDiscordName } from './koishiCommandSync.js'
 import { commandSpec, commonCommands, commandCategories } from './koishiCommandNames.js'
 
@@ -43,7 +44,7 @@ export function registerCommands(ctx, apps, adapter, block, head, shortcuts = {}
     if (requestedRoot) validateDiscordName(requestedRoot)
     for (const { key, instance } of apps) {
         for (const rule of instance.rule || []) {
-            if (typeof instance[rule.fnc] !== 'function') continue
+            if (typeof instance[rule.fnc] !== 'function') throw new Error('未实现指令处理函数 ' + key + '.' + rule.fnc)
             const regexp = rule.reg instanceof RegExp ? rule.reg : new RegExp(rule.reg)
             if (!isCommand(regexp)) {
                 listeners.push({ instance, fnc: rule.fnc, regexp })
@@ -140,7 +141,7 @@ export function registerCommands(ctx, apps, adapter, block, head, shortcuts = {}
         ctx.command(`${name} [args:text]`, [...`${instance.dsc || instance.name || 'Phigros'} · ${name.split('.').at(-1)}`].slice(0, 100).join(''), {
             authority: 1,
             slash: own.some(route => route.slash),
-        }).usage('直接调用功能，无需重复输入指令头；args 仅填写曲名、筛选条件等参数。也兼容完整原始指令。')
+        }).usage(commandUsage(own[0].key, fnc, own[0].text))
             .action(async (/** @type {any} */ argv, /** @type {string} */ message) => {
                 message ||= ''
                 let index = routes.findIndex(route => route.name === name && matches(route.regexp, message))

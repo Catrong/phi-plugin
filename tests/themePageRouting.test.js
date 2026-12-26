@@ -260,7 +260,7 @@ test('主题功能被禁用时 myset 不能下载或保存主题', async () => {
 
     try {
         const command = new UserSettings()
-        assert.equal(await command.showUserSetting(/** @type {any} */ (event('/phi myset 主题 ocean-salt'))), false)
+        assert.equal(await command.showUserSetting(/** @type {any} */ (event('/phi myset 主题 ocean-salt'))), true)
         assert.equal(downloads, 0)
         assert.equal(saves, 0)
     } finally {

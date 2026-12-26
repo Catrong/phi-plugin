@@ -192,7 +192,7 @@ const isBlank = (value) => value === undefined || value === null || value === ''
 
 /**
  * 校验单条成绩的 acc / score 是否可能是正常数据。
- * @param {{ acc?: number, score?: number } | undefined | null} record
+ * @param {{ acc?: number | string | null, score?: number | string | null } | undefined | null} record
  * @returns {saveCheckResult}
  */
 export function checkSaveRecord(record) {

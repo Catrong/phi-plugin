@@ -1,3 +1,5 @@
+import { commands, deliverReply, sessionKey } from './command/context.js'
+import { executeCommand } from './command/executeCommand.js'
 import Config from './Config.js'
 import getInfo from '../model/game/getInfo.js';
 import logger from './Logger.js';
@@ -105,33 +107,63 @@ export default class phiPluginBase extends HostPlugin {
 
     /** @type {botEvent} */
     this.e = platform.wrapEvent({ msg: '', user_id: '', isGroup: false, isPrivate: true }) // 占位用;
+    /** @type {botEvent} */
+    let fallback = this.e
+    Object.defineProperty(this, 'e', {
+      get: () => {
+        const current = commands.getStore()
+        return current?.owner === this ? current.event : fallback
+      },
+      set: (/** @type {botEvent} */ event) => {
+        const current = commands.getStore()
+        if (current?.owner === this) current.event = event
+        else fallback = event
+      },
+    })
     this.wrapPlatformHandlers()
 
+  }
+
+  /** @param {string} name @param {botEvent} event */
+  matchCommand(name, event) {
+    const rule = this.rule?.find(item => item.fnc === name)
+    if (!rule) throw new Error('未注册指令 ' + name)
+    return new RegExp(rule.reg).exec(event.msg)
+  }
+
+  /** @param {string} name @param {botEvent} event */
+  commandArgs(name, event) {
+    const groups = this.matchCommand(name, event)?.groups
+    if (!groups) throw new Error('指令不符合已注册的参数格式')
+    return groups
   }
 
   /** @returns {void} */
   wrapPlatformHandlers() {
     for (const item of this.rule || []) {
-      if (item?.fnc) this.wrapPlatformHandler(item.fnc)
+      if (item?.fnc) this.wrapPlatformHandler(item.fnc, item)
+      if (item?.confirm) {
+        this.wrapPlatformHandler(item.confirm, { ...item, fnc: item.confirm, writesUserData: true })
+      }
     }
   }
 
   /**
    * @param {string} key
+   * @param {import("./platform/types.js").PlatformRule} [rule]
    * @returns {void}
    */
-  wrapPlatformHandler(key) {
+  wrapPlatformHandler(key, rule = { fnc: key, reg: "" }) {
     const fn = this[key]
-    if (typeof fn !== 'function') return
+    if (typeof fn !== 'function') throw new Error('未实现指令处理函数 ' + key)
     const typedFn = /** @type {Function & Record<symbol, unknown>} */ (fn)
     if (typedFn[wrappedHandlerSymbol]) return
-    const wrapped = (/** @type {any[]} */ ...args) => {
-      if (args[0] && typeof args[0] === 'object') {
-        args[0] = this.wrapPlatformEvent(args[0])
-      } else if (this.e) {
-        this.e = this.wrapPlatformEvent(this.e)
-      }
-      return typedFn.apply(this, args)
+    const wrapped = async (/** @type {any[]} */ ...args) => {
+      const supplied = args[0] && typeof args[0] === 'object'
+      const event = platform.wrapEvent(supplied ? args[0] : this.e)
+      if (supplied) args[0] = event
+      const result = await executeCommand(this, event, rule, () => typedFn.apply(this, args))
+      return result !== 'unmatched'
     }
     wrapped[wrappedHandlerSymbol] = true
     this[key] = wrapped
@@ -152,7 +184,7 @@ export default class phiPluginBase extends HostPlugin {
    * @param {Record<string, unknown>} [data]
    */
   reply(msg = '', quote = false, data = {}) {
-    return platform.reply(this.e, msg, { quote, ...data })
+    return deliverReply(async () => platform.reply(this.e, msg, { quote, ...data }))
   }
 
   /**
@@ -161,7 +193,10 @@ export default class phiPluginBase extends HostPlugin {
   setContext(...args) {
     if (this.e) this.e = platform.wrapEvent(this.e)
     if (typeof args[0] === 'string') this.wrapPlatformHandler(args[0])
-    return super.setContext?.(...args)
+    const registered = super.setContext?.(...args)
+    const current = commands.getStore()
+    if (current && registered !== false) current.pending = true
+    return registered
   }
 
   /**
@@ -178,18 +213,18 @@ export default class phiPluginBase extends HostPlugin {
    * @param {T} options 
    * @param {mutiNickCallback<T>} callback 
    */
-  choseMutiNick(e, idList, options, callback) {
+  async choseMutiNick(e, idList, options, callback) {
     e = this.wrapPlatformEvent(e)
     if (idList.length === 0) {
-      sendMessage(e, baseClassMessages.choseMutiNick.notFound, { at: true, quote: true })
+      await sendMessage(e, baseClassMessages.choseMutiNick.notFound, { at: true, quote: true })
       return;
     }
     if (idList.length === 1) {
-      callback(e, idList[0], options);
+      await callback(e, idList[0], options);
       return;
     }
-    sendMessage(e, baseClassMessages.choseMutiNick.list(getInfo.mutiNick(idList)), { at: true });
-    const userId = String(e.user_id)
+    await sendMessage(e, baseClassMessages.choseMutiNick.list(getInfo.mutiNick(idList)), { at: true });
+    const userId = sessionKey(e)
     const timeoutSeconds = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
     clearMutiNickState(userId)
     const state = wait_to_chose_song[userId] = {
@@ -211,18 +246,25 @@ export default class phiPluginBase extends HostPlugin {
   async mutiNick() {
     this.e = this.wrapPlatformEvent(this.e)
     const { msg } = this.e;
-    const num = Number(msg.match(/([0-9]+)/)?.[0]);
-    const userId = String(this.e.user_id)
+    const num = Number(msg.trim().match(/^[0-9]+$/)?.[0]);
+    const userId = sessionKey(this.e)
     const state = wait_to_chose_song[userId]
-    const ids = state?.ids || [];
+    if (!state) return false
+    if (msg.trim() === '取消') {
+      clearMutiNickState(userId)
+      this.finish('mutiNick', false)
+      await sendMessage(this.e, { text: '已取消选曲。' }, { at: true })
+      return true
+    }
+    const ids = state.ids
     if (!num) {
-      sendMessage(this.e, baseClassMessages.choseMutiNick.inputNumber, { at: true });
+      await sendMessage(this.e, baseClassMessages.choseMutiNick.inputNumber, { at: true });
     } else if (!ids[num - 1]) {
-      sendMessage(this.e, baseClassMessages.choseMutiNick.numberNotFound(num), { at: true });
+      await sendMessage(this.e, baseClassMessages.choseMutiNick.numberNotFound(num), { at: true });
     } else {
       clearMutiNickState(userId)
       this.finish('mutiNick', false)
-      state?.callback(this.e, ids[num - 1], state.options);
+      await state?.callback(this.e, ids[num - 1], state.options);
       return true;
     }
   }
@@ -253,51 +295,51 @@ export default class phiPluginBase extends HostPlugin {
     }
 
     if (!msg) {
-      sendMessage(e, baseClassMessages.getMicInfoFromMsg.missingSong, { at: true, quote: true });
+      await sendMessage(e, baseClassMessages.getMicInfoFromMsg.missingSong, { at: true, quote: true });
       return;
     }
 
     let ids = getInfo.fuzzysongsnick(msg, undefined, true)
     if (!ids.length) {
-      sendMessage(e, baseClassMessages.getMicInfoFromMsg.notFound(msg), { at: true, quote: true })
+      await sendMessage(e, baseClassMessages.getMicInfoFromMsg.notFound(msg), { at: true, quote: true })
       return;
     }
 
     if (ids.length > 1) {
-      this.choseMutiNick(e, ids, { ...optObj, ...options }, (e, id, optObj) => {
+      await this.choseMutiNick(e, ids, { ...optObj, ...options }, async (e, id, optObj) => {
 
         let info = getInfo.info(id, true)
         if (!info) {
-          sendMessage(e, baseClassMessages.getMicInfoFromMsg.infoMissing(id), { at: true, quote: true })
+          await sendMessage(e, baseClassMessages.getMicInfoFromMsg.infoMissing(id), { at: true, quote: true })
           logger.error(`phi-plugin错误：未找到曲目ID为${id}的曲目信息！`)
           return;
         }
         if ('rank' in optObj) {
           const { rank } = optObj
           if (!info.chart[/** @type {levelKind} */(rank)]) {
-            sendMessage(e, baseClassMessages.getMicInfoFromMsg.noDifficulty(info.song, rank), { at: true })
+            await sendMessage(e, baseClassMessages.getMicInfoFromMsg.noDifficulty(info.song, rank), { at: true })
             return;
           }
         }
 
-        callback(e, id, optObj)
+        await callback(e, id, optObj)
       })
     } else {
       const id = ids[0];
       let info = getInfo.info(id, true)
       if (!info) {
-        sendMessage(e, baseClassMessages.getMicInfoFromMsg.infoMissing(id), { at: true, quote: true })
+        await sendMessage(e, baseClassMessages.getMicInfoFromMsg.infoMissing(id), { at: true, quote: true })
         logger.error(`phi-plugin错误：未找到曲目ID为${id}的曲目信息！`)
         return;
       }
       if ('rank' in optObj) {
         const { rank } = optObj
         if (!info.chart[/** @type {levelKind} */(rank)]) {
-          sendMessage(e, baseClassMessages.getMicInfoFromMsg.noDifficulty(info.song, rank), { at: true })
+          await sendMessage(e, baseClassMessages.getMicInfoFromMsg.noDifficulty(info.song, rank), { at: true })
           return;
         }
       }
-      callback(e, id, { ...optObj, ...options })
+      await callback(e, id, { ...optObj, ...options })
     }
   }
 

@@ -1,3 +1,4 @@
+import { gameKey } from '../../components/command/context.js'
 import Config from "../../components/Config.js"
 import fCompute from "../../model/game/fCompute.js"
 import getInfo from "../../model/game/getInfo.js"
@@ -69,9 +70,9 @@ export default new class guessTips {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async start(e, gameList) {
-        const { group_id } = e;
+        const group_id = gameKey(e)
         if (gameList[group_id]) {
-            sendMessage(e, guessTipsMessages.start.alreadyStarted, { quote: true })
+            await sendMessage(e, guessTipsMessages.start.alreadyStarted, { quote: true })
             return false
         }
         /**
@@ -90,14 +91,14 @@ export default new class guessTips {
 
         if (!hasIllIdList.length) {
             logger.error('[phi-plugin] 提示猜歌无有效曲目')
-            sendMessage(e, guessTipsMessages.start.noIllustration)
+            await sendMessage(e, guessTipsMessages.start.noIllustration)
             return false
         }
         /**选中的歌曲id */
         let songId = hasIllIdList[fCompute.randInt(0, hasIllIdList.length - 1)]
         let info = getInfo.info(songId)
         if (!info) {
-            sendMessage(e, guessTipsMessages.start.unknownError, { at: true })
+            await sendMessage(e, guessTipsMessages.start.unknownError, { at: true })
             return false
         }
         /**文字提示 */
@@ -128,11 +129,11 @@ export default new class guessTips {
         tipsGameData[group_id] = new GuessTipsGameData(songId, tips, width, height, x, y,)
         const currentGame = tipsGameData[group_id]
         const startTime = currentGame.startTime
-        sendMessage(e, guessTipsMessages.start.intro(Config.getUserCfg('config', 'GuessTipsTipCD'), Config.getUserCfg('config', 'GuessTipsTipNum'), Config.getUserCfg('config', 'GuessTipsAnsTime')))
-        sendMessage(e, guessTipsMessages.start.tipList(currentGame.tips, currentGame.tipNum))
+        await sendMessage(e, guessTipsMessages.start.intro(Config.getUserCfg('config', 'GuessTipsTipCD'), Config.getUserCfg('config', 'GuessTipsTipNum'), Config.getUserCfg('config', 'GuessTipsAnsTime')))
+        await sendMessage(e, guessTipsMessages.start.tipList(currentGame.tips, currentGame.tipNum))
         setTimeout(async (startTime) => {
             if (tipsGameData[group_id]?.startTime == startTime) {
-                sendMessage(e, guessTipsMessages.common.noCorrect(currentGame.tipNum > currentGame.tips.length ? await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 1, }) : false, info.song))
+                await sendMessage(e, guessTipsMessages.common.noCorrect(currentGame.tipNum > currentGame.tips.length ? await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 1, }) : false, info.song))
                 gameover(group_id, gameList)
             }
         }, Config.getUserCfg('config', 'GuessTipsTimeout') * 1000, startTime);
@@ -145,18 +146,18 @@ export default new class guessTips {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async getTip(e, gameList) {
-        const { group_id } = e;
+        const group_id = gameKey(e)
         if (!gameList[group_id]) {
             return false
         }
         const nowTime = new Date().getTime()
         const currentGame = tipsGameData[group_id]
         if (nowTime - currentGame.tipTime < Config.getUserCfg('config', 'GuessTipsTipCD') * 1000) {
-            sendMessage(e, guessTipsMessages.getTip.cooldown(Math.ceil((nowTime - currentGame.tipTime) / 1000)), { at: true })
+            await sendMessage(e, guessTipsMessages.getTip.cooldown(Math.ceil((nowTime - currentGame.tipTime) / 1000)), { at: true })
             return false
         }
         if (currentGame.tipNum > currentGame.tips.length) {
-            sendMessage(e, guessTipsMessages.getTip.noMoreTips, { at: true })
+            await sendMessage(e, guessTipsMessages.getTip.noMoreTips, { at: true })
             return false
         }
         let image = false
@@ -165,19 +166,19 @@ export default new class guessTips {
                 if (tipsGameData[group_id]?.startTime == startTime) {
                     const currentGame = tipsGameData[group_id]
                     const info = getInfo.info(currentGame.songId)
-                    sendMessage(e, guessTipsMessages.common.noCorrect([
+                    await sendMessage(e, guessTipsMessages.common.noCorrect([
                             await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 1, }),
                             await getPic.GetSongsInfoAtlas(e, currentGame.songId),
                         ], info?.song))
                     gameover(group_id, gameList)
                 }
             }, 30 * 1000, currentGame.startTime)
-            sendMessage(e, guessTipsMessages.getTip.revealIntro(Config.getUserCfg('config', 'GuessTipsAnsTime')))
+            await sendMessage(e, guessTipsMessages.getTip.revealIntro(Config.getUserCfg('config', 'GuessTipsAnsTime')))
             image = await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 0, })
         } else {
             ++currentGame.tipNum
         }
-        sendMessage(e, guessTipsMessages.getTip.progress(image, currentGame.tips, currentGame.tipNum))
+        await sendMessage(e, guessTipsMessages.getTip.progress(image, currentGame.tips, currentGame.tipNum))
     }
 
 
@@ -187,7 +188,8 @@ export default new class guessTips {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async guess(e, gameList) {
-        const { group_id, msg } = e;
+        const group_id = gameKey(e)
+        const { msg } = e
         const currentGame = tipsGameData[group_id]
         if (!currentGame) {
             return false
@@ -198,7 +200,7 @@ export default new class guessTips {
                 if (currentGame.songId == id) {
                     /** 先结束游戏，避免发送结算消息期间并发的猜中重复结算 */
                     gameover(group_id, gameList)
-                    sendMessage(e, guessTipsMessages.guess.correct([
+                    await sendMessage(e, guessTipsMessages.guess.correct([
                             currentGame.tipNum == currentGame.tips.length + 1 ? await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 0, }) : false,
                             await getPic.GetSongsInfoAtlas(e, currentGame.songId),
                         ]), { at: true, quote: true })
@@ -206,9 +208,9 @@ export default new class guessTips {
                 }
             }
             if (songId[1]) {
-                sendMessage(e, guessTipsMessages.guess.wrongRaw(msg), { at: true, quote: true, recallMsg: 5 })
+                await sendMessage(e, guessTipsMessages.guess.wrongRaw(msg), { at: true, quote: true, recallMsg: 5 })
             } else {
-                sendMessage(e, guessTipsMessages.guess.wrongSong(getInfo.info(songId[0])?.song ?? songId[0]), { at: true, quote: true, recallMsg: 5 })
+                await sendMessage(e, guessTipsMessages.guess.wrongSong(getInfo.info(songId[0])?.song ?? songId[0]), { at: true, quote: true, recallMsg: 5 })
             }
             return false
         }
@@ -221,7 +223,7 @@ export default new class guessTips {
      * @param {GameList} gameList 进行中的游戏列表
      */
     async ans(e, gameList) {
-        const { group_id } = e;
+        const group_id = gameKey(e)
         const currentGame = tipsGameData[group_id]
         if (!currentGame) {
             return false
@@ -229,7 +231,7 @@ export default new class guessTips {
         const info = getInfo.info(currentGame.songId)
         /** 先结束游戏，避免发送结算消息期间并发的 ans 重复结算 */
         gameover(group_id, gameList)
-        sendMessage(e, guessTipsMessages.ans.answer([
+        await sendMessage(e, guessTipsMessages.ans.answer([
                 currentGame.tipNum > currentGame.tips.length ? await picmodle.guess(e, { ...currentGame.ill, blur: 0, style: 1, }) : false,
                 await getPic.GetSongsInfoAtlas(e, currentGame.songId),
             ], info?.song))

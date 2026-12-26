@@ -329,7 +329,7 @@ function asArray(message) {
 
 const memoryRedis = new MemoryRedis()
 
-/** @type {PlatformAdapter} */
+/** @type {PlatformAdapter & { checkUploadRet(ret: unknown): unknown }} */
 const adapter = {
     name: 'yunzai',
     PluginBase: yunzaiPluginModule?.default || FallbackPlugin,
@@ -642,7 +642,10 @@ const adapter = {
      * @returns {unknown} 原返回值
      */
     checkUploadRet(ret) {
-        if (ret && Array.isArray(ret.error) && ret.error.length && !ret.message_id?.length) {
+        if (!ret || typeof ret !== 'object' || !('error' in ret)) return ret
+        const ids = 'message_id' in ret ? ret.message_id : undefined
+        const sent = (Array.isArray(ids) || typeof ids === 'string') && ids.length > 0
+        if (Array.isArray(ret.error) && ret.error.length && !sent) {
             const err = ret.error[0]
             throw err instanceof Error ? err : new Error(err?.message || String(err))
         }

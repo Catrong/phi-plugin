@@ -14,6 +14,15 @@ import getInfo from "../game/getInfo.js";
  * @template T
  * @typedef {Array<[date: Date, value: T]>} formatedHistoryArray
  */
+/** @typedef {Omit<saveHistoryObjectV3, 'version'> & {version: 4}} LegacyHistory */
+/** @typedef {{version: 1, scoreHistory: Record<string, songRecordHistory>}} NamedHistory */
+/** @typedef {Partial<saveHistoryObjectV3 | saveHistoryObjectV4> | LegacyHistory | NamedHistory} HistoryInput */
+
+/** @param {HistoryInput} data @returns {data is LegacyHistory} */
+function isLegacyHistory(data) {
+    return data.version === 4 && detectHistoryVersion(data) === 3
+}
+
 export default class saveHistory {
 
 
@@ -44,21 +53,12 @@ export default class saveHistory {
      */
     timezone = null
 
-    /**
-     * 
-     * @param {Partial<saveHistoryObjectV3 | saveHistoryObjectV4> | null} [oridata] 
-     */
-    constructor(oridata) {
-        if (!oridata) return
-
-        /**
-         * 版本判定：历史数据的 version 曾用 4 表示旧结构（与现在的 v4 紧凑结构同名不同义），
-         * 因此按结构优先识别；显式声明 v1 及以前的记录以曲名为 key，结构不可靠，直接跳过
-         */
-        //@ts-ignore
-        if (oridata?.version == 4) oridata.version = detectHistoryVersion(oridata);
-
-        switch (oridata?.version) {
+    /** @param {HistoryInput | null} [input] */
+    constructor(input) {
+        if (!input || input.version === 1) return
+        // 旧版也曾使用版本号 4
+        const oridata = isLegacyHistory(input) ? { ...input, version: /** @type {const} */ (3) } : input
+        switch (oridata.version) {
             case 2:
             case 3:
                 /**初始化时区偏移 */

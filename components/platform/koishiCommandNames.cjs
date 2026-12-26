@@ -1,6 +1,7 @@
 // 函数名与聊天指令不一致时，在此声明公开名称及业务入口文本。
 /** @type {Record<string, Record<string, string | { name: string, text: string, bare?: boolean }>>} */
 const names = {
+    theoryTable: { theoryTable: { name: 'theory-table', text: '理论分表' } },
     b19: { b19: 'b30', arcgrosB19: 'ab30', lmtAcc: 'lmtacc', overLevelB30: '越级b30', bestn: 'best', singlescore: 'score' },
     help: { tkhelp: { name: 'tkhelp', text: 'tk help' }, apihelp: { name: 'apihelp', text: 'api help' } },
     session: { getSstk: { name: 'sessiontoken', text: 'sessionToken' } },
@@ -35,6 +36,7 @@ const commonCommands = [
 
 /** @type {Record<string, [string, string]>} */
 const commandCategories = {
+    theoryTable: ['scores', '成绩查询与分析'],
     b19: ['scores', '成绩查询与分析'], session: ['account', '存档与账号'],
     phisong: ['songs', '曲目查询与曲绘'], help: ['guides', 'Token 与 API 帮助'],
     apiSetting: ['api', 'API 设置'], aliasProposal: ['proposals', '曲目别名提案与投票'],
@@ -68,12 +70,12 @@ const commandFunctions = {
         "tokenList",
         "auth",
         "clearApiData",
-        "updateHistory",
         "updateUserToken",
         "updateComment",
         "apiset"
     ],
     "b19": [
+        "analysis",
         "b19",
         "p30",
         "arcgrosB19",
@@ -85,6 +87,7 @@ const commandFunctions = {
         "chap",
         "achievement"
     ],
+    "theoryTable": ["theoryTable"],
     "botClient": [
         "resetApiBot",
         "claimLink"
@@ -132,7 +135,6 @@ const commandFunctions = {
         "sign",
         "tasks",
         "retask",
-        "send",
         "theme",
         "jrrp"
     ],
@@ -147,13 +149,11 @@ const commandFunctions = {
         "comrks",
         "tips",
         "newSong",
-        "live",
         "table",
         "difHis",
         "comment",
         "recallComment",
         "myComment",
-        "addtag",
         "newNotice"
     ],
     "RankList": [

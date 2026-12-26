@@ -1,8 +1,6 @@
-import Config from '../../components/Config.js'
-import { UserCredentials } from '../user/userCredentials.js';
+import { ownSave } from '../user/commandSave.js'
 import Save from "../save/Save.js";
 import logger from "../../components/Logger.js";
-import { canUseApi } from '../user/apiPermission.js';
 import platform from "../../components/platform/index.js";
 import { sendMessages } from "./messages.js";
 import { sendMessage } from './message.js'
@@ -42,43 +40,15 @@ class send {
      */
     static async getsave_result(e, ver = undefined, send = true) {
 
-        let user_save = null
-        const credentials = UserCredentials.fromEvent(e)
-        let sessionToken = await credentials.getSessionToken()
-        const allowApi = await canUseApi(e)
-        if (allowApi) {
-            try {
-                user_save = await credentials.getUpdatedSaveFromApi()
-                if (user_save) {
-                    if (ver && (!user_save.save.Recordver || user_save.save.Recordver < ver)) {
-                        if (send) await sendMessage(e, sendMessages.needUpdate(), { at: true })
-                        return false
-                    }
-                    return { save: user_save.save, history: user_save.history }
-                }
-            } catch (/**@type {any} */ err) {
-                logger.warn(`[phi-plugin] getUpdatedSaveFromApi `, err)
-            }
+        const result = await ownSave(e, ver)
+        if (result.ok) return { save: result.save, history: result.history }
+        if (send) {
+            const message = result.reason === 'UNBOUND' ? sendMessages.needSessionToken()
+                : result.reason === 'NEED_UPDATE' ? sendMessages.needUpdate()
+                    : { text: '云端存档暂时不可用，且本地没有可用的绑定。' }
+            await sendMessage(e, message, { at: true })
         }
-
-        if (!sessionToken) {
-            if (send) {
-                await sendMessage(e, sendMessages.needSessionToken(), { at: true })
-            }
-            return false
-        }
-
-        user_save = await credentials.getUpdatedSaveFromLocal(sessionToken)
-
-
-        if (!user_save || (ver && (!user_save.save.Recordver || user_save.save.Recordver < ver))) {
-            if (send) {
-                await sendMessage(e, sendMessages.needUpdate(), { at: true })
-            }
-            return false
-        }
-
-        return { save: user_save.save, history: user_save.history }
+        return false
     }
 
     /**

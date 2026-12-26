@@ -72,7 +72,6 @@
  * | 'tokenList'
  * | 'auth'
  * | 'clearApiData'
- * | 'updateHistory'
  * } allFnc 全部指令
  */
 
@@ -392,7 +391,7 @@
 
 /**
  * 单条成绩详细记录
- * @typedef {[acc: string, score: number, date: string, fc: number | boolean]} ScoreDetailJson
+ * @typedef {[acc: string | number, score: number, date: string, fc: number | boolean]} ScoreDetailJson
  * 0 - acc
  * 1 - score
  * 2 - 记录日期

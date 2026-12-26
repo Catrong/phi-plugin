@@ -178,6 +178,11 @@ export interface PlatformForwardMessage {
 }
 
 export interface PlatformRule {
+    confirm?: string
+    writesUserData?: boolean
+    masterOnly?: true | import('../../model/render/message.js').MessageParts
+    privateOnly?: import('../../model/render/message.js').MessageParts
+    access?: { feature: allFnc, denied: import('../../model/render/message.js').MessageParts }
     reg: string | RegExp
     fnc: string
     event?: string

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fCompute from '../model/game/fCompute.js'
 
-const line = (drag, flick, combo, withFlick) => fCompute.getOverLevelLine(drag, flick, combo, withFlick)
+const line = fCompute.getOverLevelLine.bind(fCompute)
 
 test('charts without drag and flick use the base 98.5 line', () => {
     assert.equal(line(0, 0, 500, false), 98.5)

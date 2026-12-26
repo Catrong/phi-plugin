@@ -7,7 +7,6 @@ import getInfo from '../model/game/getInfo.js'
 import getNotes from '../model/user/getNotes.js'
 import { sendMessage } from '../model/render/message.js'
 import { theoryTableMessages, theoryTableWords } from '../model/render/messages.js'
-import getBanGroup from '../model/user/getBanGroup.js'
 import { Level } from '../model/game/constNum.js'
 import { computeSongLimits } from '../model/game/songLimits.js'
 
@@ -26,6 +25,7 @@ export class phiTheoryTable extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)理论(分表|rks|RKS).*$`,
+                    access: { feature: 'b19', denied: theoryTableMessages.theoryTable.banned },
                     fnc: 'theoryTable'
                 }
             ]
@@ -38,11 +38,6 @@ export class phiTheoryTable extends phiPluginBase {
      * @returns
      */
     async theoryTable(e) {
-        if (await getBanGroup.get(e, 'b19')) {
-            sendMessage(e, theoryTableMessages.theoryTable.banned, { at: true })
-            return false
-        }
-
         /**版本参数，与table(achievement)功能一致：支持版本标签或版本数 */
         const matchVersion = e.msg.match(/-v\s*(\S+)/i)?.[1]
         let verCode = 0
@@ -53,7 +48,7 @@ export class phiTheoryTable extends phiPluginBase {
                 verCode = Number(matchVersion)
             }
             if (!verCode || !getInfo.versionInfoByCode[`${verCode}`]) {
-                sendMessage(e, theoryTableMessages.theoryTable.versionNotFound(matchVersion), { at: true })
+                await sendMessage(e, theoryTableMessages.theoryTable.versionNotFound(matchVersion), { at: true })
                 return true
             }
         } else {
@@ -63,13 +58,13 @@ export class phiTheoryTable extends phiPluginBase {
         const versionInfo = getInfo.versionInfoByCode[`${verCode}`]
         if (!versionInfo) {
             console.error(`[phi-plugin] 版本信息获取失败，versionCode: ${verCode}`)
-            sendMessage(e, theoryTableMessages.theoryTable.unknownError, { at: true })
+            await sendMessage(e, theoryTableMessages.theoryTable.unknownError, { at: true })
             return true
         }
 
         const charts = getVersionCharts(verCode)
         if (!charts.length) {
-            sendMessage(e, theoryTableMessages.theoryTable.chartTableUnavailable(versionInfo.version_label), { at: true })
+            await sendMessage(e, theoryTableMessages.theoryTable.chartTableUnavailable(versionInfo.version_label), { at: true })
             return true
         }
 
@@ -93,7 +88,7 @@ export class phiTheoryTable extends phiPluginBase {
         const plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            sendMessage(e, theoryTableMessages.theoryTable.generating, { recallMsg: 5 })
+            await sendMessage(e, theoryTableMessages.theoryTable.generating, { recallMsg: 5 })
 
         /**各难度谱面数量，满分模拟下C/FC/Phi与总数一致 */
         const stats = Level.map(lv => {
@@ -136,7 +131,7 @@ export class phiTheoryTable extends phiPluginBase {
             spInfo,
         }
 
-        sendMessage(e, theoryTableMessages.theoryTable.image(await picmodle.b19(e, data)), { at: true })
+        await sendMessage(e, theoryTableMessages.theoryTable.image(await picmodle.b19(e, data)), { at: true })
         return true
     }
 }

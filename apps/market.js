@@ -1,8 +1,8 @@
+import { sessionKey } from '../components/command/context.js'
 import Config from '../components/Config.js'
 import logger from '../components/Logger.js'
 import segment from '../components/segment.js'
 import phiPluginBase from '../components/baseClass.js'
-import getBanGroup from '../model/user/getBanGroup.js'
 import getNotes from '../model/user/getNotes.js'
 import picmodle from '../model/render/picmodle.js'
 import themeUseService, { marketThemeErrorMessage } from '../model/theme/useService.js'
@@ -29,17 +29,8 @@ const MARKET_STATE_TTL_MS = 10 * 60 * 1000
 const marketPageStates = new Map()
 
 /** @param {botEvent} e */
-function marketPageStateKey(e) {
-    const userId = String(e.user_id || e.userId || '')
-    const chatId = String(e.group_id || e.groupId || e.chatId || userId)
-    const adapter = e.bot?.adapter
-    const platform = String(e.platform || (typeof adapter === 'object' ? adapter?.name : adapter) || '')
-    return `${platform}:${chatId}:${userId}`
-}
-
-/** @param {botEvent} e */
 function getMarketPageState(e) {
-    const key = marketPageStateKey(e)
+    const key = sessionKey(e)
     const state = marketPageStates.get(key)
     if (!state) return null
     if (state.updatedAt <= Date.now() - MARKET_STATE_TTL_MS) {
@@ -51,7 +42,7 @@ function getMarketPageState(e) {
 
 /** @param {botEvent} e @param {string} query @param {number} page @param {number} pageCount @param {boolean} localOnly */
 function setMarketPageState(e, query, page, pageCount, localOnly) {
-    marketPageStates.set(marketPageStateKey(e), { query, page, pageCount, localOnly, updatedAt: Date.now() })
+    marketPageStates.set(sessionKey(e), { query, page, pageCount, localOnly, updatedAt: Date.now() })
     if (marketPageStates.size > 1000) {
         const expiredBefore = Date.now() - MARKET_STATE_TTL_MS
         for (const [key, state] of marketPageStates) {
@@ -69,9 +60,12 @@ export class phiMarket extends phiPluginBase {
             priority: 999,
             rule: [{
                 reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)market(\\s+.*)?$`,
+                access: { feature: 'theme', denied: marketMessages.marketPage.banned },
+                writesUserData: true,
                 fnc: 'market',
             }, {
                 reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(nx|pr|上一页|下一页)$`,
+                access: { feature: 'theme', denied: marketMessages.marketPage.banned },
                 fnc: 'marketPage',
             }],
         })
@@ -103,38 +97,30 @@ export class phiMarket extends phiPluginBase {
 
     /** @param {botEvent} e */
     async marketPage(e) {
-        if (await getBanGroup.get(e, 'theme')) {
-            sendMessage(e, marketMessages.marketPage.banned, { at: true })
-            return false
-        }
         const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
         const action = e.msg.replace(new RegExp(`^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)`, 'i'), '').trim().toLowerCase()
         const state = getMarketPageState(e)
         if (!state) {
-            sendMessage(e, marketMessages.marketPage.openFirst(), { at: true })
+            await sendMessage(e, marketMessages.marketPage.openFirst(), { at: true })
             return true
         }
         const next = ['nx', '下一页'].includes(action)
         const targetPage = state.page + (next ? 1 : -1)
         if (targetPage < 1 || targetPage > state.pageCount) {
-            sendMessage(e, targetPage < 1 ? marketMessages.marketPage.firstPage : marketMessages.marketPage.lastPage, { at: true })
+            await sendMessage(e, targetPage < 1 ? marketMessages.marketPage.firstPage : marketMessages.marketPage.lastPage, { at: true })
             return true
         }
         try {
             await this.renderMarketCatalog(e, state.query, targetPage, state.localOnly)
         } catch (/** @type {any} */ error) {
             logger.warn(`[phi-plugin][主题市场] 翻页加载失败：${error?.code || 'unknown'}`)
-            sendMessage(e, marketMessages.catalog.unavailable, { at: true })
+            await sendMessage(e, marketMessages.catalog.unavailable, { at: true })
         }
         return true
     }
 
     /** @param {botEvent} e */
     async market(e) {
-        if (await getBanGroup.get(e, 'theme')) {
-            sendMessage(e, marketMessages.marketPage.banned, { at: true })
-            return false
-        }
         const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
         const raw = e.msg.replace(
             new RegExp(`^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)market(\\s*)`, 'i'),
@@ -154,7 +140,7 @@ export class phiMarket extends phiPluginBase {
                 await this.renderMarketCatalog(e, query, page)
             } catch (/** @type {any} */ error) {
                 logger.warn(`[phi-plugin][主题市场] 目录加载失败：${error?.code || 'unknown'}`)
-                sendMessage(e, marketMessages.catalog.unavailable, { at: true })
+                await sendMessage(e, marketMessages.catalog.unavailable, { at: true })
             }
             return true
         }
@@ -166,7 +152,7 @@ export class phiMarket extends phiPluginBase {
             const themeId = exactLocalDetail ? requestedThemeId : requestedThemeId.toLowerCase()
             const localDetail = exactLocalDetail || getLocalThemeDetail(themeId)
             if (!localDetail && !isThemeSlug(themeId)) {
-                sendMessage(e, marketMessages.market.detailUsage(), { at: true })
+                await sendMessage(e, marketMessages.market.detailUsage(), { at: true })
                 return true
             }
             try {
@@ -186,7 +172,7 @@ export class phiMarket extends phiPluginBase {
                 }
                 if (!detail) throw new Error('local_theme_not_found')
                 const pluginData = await getNotes.getNotesData(e.user_id)
-                sendMessage(e, {
+                await sendMessage(e, {
                     image: await picmodle.marketDetail(e, {
                         theme: pluginData?.theme || 'default',
                         detail,
@@ -200,13 +186,13 @@ export class phiMarket extends phiPluginBase {
                 }, { at: true })
             } catch (/** @type {any} */ error) {
                 logger.warn(`[phi-plugin][主题市场] 详情加载失败 ${themeId}：${error?.code || 'unknown'}`)
-                sendMessage(e, marketMessages.market.detailNotFound, { at: true })
+                await sendMessage(e, marketMessages.market.detailNotFound, { at: true })
             }
             return true
         }
 
         if (args.length !== 1 || /\s/.test(raw)) {
-            sendMessage(e, marketMessages.market.usage(), { at: true })
+            await sendMessage(e, marketMessages.market.usage(), { at: true })
             return true
         }
         const requestedThemeId = args[0]
@@ -215,16 +201,16 @@ export class phiMarket extends phiPluginBase {
             : null
         const themeId = localTheme ? requestedThemeId : requestedThemeId.toLowerCase()
         if (!localTheme && !SLUG_RE.test(themeId)) {
-            sendMessage(e, marketMessages.market.invalidSlug, { at: true })
+            await sendMessage(e, marketMessages.market.invalidSlug, { at: true })
             return true
         }
         if (!localTheme && !isApiCapabilityEnabled('customTheme')) {
-            sendMessage(e, marketMessages.market.offline, { at: true })
+            await sendMessage(e, marketMessages.market.offline, { at: true })
             return true
         }
 
         try {
-            sendMessage(e, localTheme && !localTheme.marketInstalled
+            await sendMessage(e, localTheme && !localTheme.marketInstalled
                 ? marketMessages.market.preparingLocal(themeId)
                 : marketMessages.market.preparing(themeId), { at: true })
             const result = await themeUseService.use(themeId, { requesterId: getThemeInstallRequesterId(e) })
@@ -232,17 +218,17 @@ export class phiMarket extends phiPluginBase {
             if (typeof pluginData.setThemePreference === 'function') pluginData.setThemePreference(themeId)
             else pluginData.theme = themeId
             if (!getNotes.putNotesData(e.user_id, pluginData)) {
-                sendMessage(e, marketMessages.market.saveFailed, { at: true })
+                await sendMessage(e, marketMessages.market.saveFailed, { at: true })
                 return true
             }
-            sendMessage(e, marketMessages.market.enabled(result), { at: true })
+            await sendMessage(e, marketMessages.market.enabled(result), { at: true })
             return true
         } catch (error) {
             const caught = /** @type {any} */ (error)
             const code = typeof caught?.code === 'string' && /^[a-z0-9_]{1,80}$/.test(caught.code)
                 ? caught.code : 'theme_install_failed'
             logger.warn(`[phi-plugin][主题市场] ${themeId} 启用失败：${code}`)
-            sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
+            await sendMessage(e, marketMessages.themeError(marketThemeErrorMessage(error)), { at: true })
             return true
         }
     }

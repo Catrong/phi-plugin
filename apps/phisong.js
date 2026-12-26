@@ -5,7 +5,6 @@ import getInfo from '../model/game/getInfo.js'
 import getPic from '../model/render/getPic.js'
 import picmodle from '../model/render/picmodle.js'
 import fCompute from '../model/game/fCompute.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import { allLevel, Level, LevelNum } from '../model/game/constNum.js'
 import getComment from '../model/game/getComment.js'
 import getSave from '../model/save/getSave.js'
@@ -45,10 +44,12 @@ export class phisong extends phiPluginBase {
             rule: [
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(曲|song).*$`,
+                    access: { feature: 'song', denied: phisongMessages.song.banned },
                     fnc: 'song'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(查找|检索|search).*$`,
+                    access: { feature: 'search', denied: phisongMessages.search.banned },
                     fnc: 'search'
                 },
                 {
@@ -61,64 +62,68 @@ export class phisong extends phiPluginBase {
                 // },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(曲绘|ill|Ill).*$`,
+                    access: { feature: 'ill', denied: phisongMessages.ill.banned },
                     fnc: 'ill'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)randclg.*$`,
+                    access: { feature: 'randClg', denied: phisongMessages.randClg.banned },
                     fnc: 'randClg'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(随机|rand(om)?).*$`,
+                    access: { feature: 'randmic', denied: phisongMessages.randmic.banned },
                     fnc: 'randmic'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)alias.*$`,
+                    access: { feature: 'alias', denied: phisongMessages.alias.banned },
                     fnc: 'alias'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(com|计算).*$`,
+                    access: { feature: 'comrks', denied: phisongMessages.comrks.banned },
                     fnc: 'comrks'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)tips$`,
+                    access: { feature: 'tips', denied: phisongMessages.tips.banned },
                     fnc: 'tips'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)newlog$`,
+                    access: { feature: 'newSong', denied: phisongMessages.newSong.banned },
                     fnc: 'newSong'
                 },
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)live$`,
-                    fnc: 'live'
-                },
-                {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(table|定数表)\\s*[0-9]+\\s*(-v\\s*\\S*)?$`,
+                    access: { feature: 'table', denied: phisongMessages.table.banned },
                     fnc: 'table'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(dif[Hh]is(tory)?|历史定数).*$`,
+                    access: { feature: 'table', denied: phisongMessages.difHis.banned },
                     fnc: 'difHis'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(comment|cmt|评论|评价)[\\s\\S]*$`,
+                    access: { feature: 'comment', denied: phisongMessages.comment.banned },
                     fnc: 'comment'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(recmt).*$`,
+                    access: { feature: 'recallComment', denied: phisongMessages.recallComment.banned },
                     fnc: 'recallComment'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(mycmt).*$`,
+                    access: { feature: 'myComment', denied: phisongMessages.myComment.banned },
                     fnc: 'myComment'
                 },
                 // {
                 //     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(chart).*$`,
                 //     fnc: 'chart'
                 // },
-                {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(addtag|subtag|retag).*$`,
-                    fnc: 'addtag'
-                },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)newnotice$`,
                     fnc: 'newNotice'
@@ -135,31 +140,26 @@ export class phisong extends phiPluginBase {
      */
     async song(e) {
 
-        if (await getBanGroup.get(e, 'song')) {
-            sendMessage(e, phisongMessages.song.banned, { at: true })
-            return false
-        }
-
         let msg = e.msg.replace(/[#/](.*?)(曲|song)(\s*)/, "")
         let addComment = msg.match(/\s+-comment/)?.[0] ? true : false;
         if (addComment) msg = msg.replace(/\s+-comment/, "")
         let page = msg.match(/\s+-p\s+([0-9]+)/)?.[1] ? Number(msg.match(/\s+-p\s+([0-9]+)/)?.[1]) : 0;
         msg = msg.replace(/\s+-p\s+([0-9]+)/, "")
         if (!msg) {
-            sendMessage(e, phisongMessages.song.specifySong(), { at: true })
+            await sendMessage(e, phisongMessages.song.specifySong(), { at: true })
             return true
         }
         let ids = getInfo.fuzzysongsnick(msg)
         if (ids[0]) {
             if (!ids[1]) {
-                sendMessage(e, phisongMessages.song.image(await songInfo(page, addComment, ids[0], e), songChartMenu(ids[0])), { at: true })
+                await sendMessage(e, phisongMessages.song.image(await songInfo(page, addComment, ids[0], e), songChartMenu(ids[0])), { at: true })
             } else {
-                this.choseMutiNick(e, ids, { page, addComment }, async (e, id, options) => {
-                    sendMessage(e, phisongMessages.song.image(await songInfo(options.page, options.addComment, id, e), songChartMenu(id)), { at: true });
+                await this.choseMutiNick(e, ids, { page, addComment }, async (e, id, options) => {
+                    await sendMessage(e, phisongMessages.song.image(await songInfo(options.page, options.addComment, id, e), songChartMenu(id)), { at: true });
                 })
             }
         } else {
-            sendMessage(e, phisongMessages.song.notFound(msg), { at: true })
+            await sendMessage(e, phisongMessages.song.notFound(msg), { at: true })
         }
         return true
     }
@@ -170,17 +170,12 @@ export class phisong extends phiPluginBase {
      */
     async search(e) {
 
-        if (await getBanGroup.get(e, 'search')) {
-            sendMessage(e, phisongMessages.search.banned, { at: true })
-            return false
-        }
-
         const input = e.msg.replace(/[#/](.*?)(查找|检索|search)(\s*)/g, "")
         const { filters, hits } = searchSongs(input)
         const table = buildSearchTable(hits, filters, Config.getUserCfg('config', 'listScoreMaxNum'))
         const pluginData = await getNotes.getNotesData(e.user_id)
 
-        sendMessage(e, phisongMessages.search.image(await picmodle.tableImage(e, {
+        await sendMessage(e, phisongMessages.search.image(await picmodle.tableImage(e, {
             pageTitle: phisongMessages.search.title.text,
             pageDescription: phisongMessages.search.summary(filters).text,
             notice: table.truncated ? phisongMessages.search.truncated(table.total, table.shown).text : '',
@@ -201,7 +196,7 @@ export class phisong extends phiPluginBase {
      */
     async setnick(e) {
         if (!(e.is_admin || e.isMaster)) {
-            sendMessage(e, phisongMessages.setnick.adminOnly)
+            await sendMessage(e, phisongMessages.setnick.adminOnly)
             return true
         }
         let msg = e.msg.replace(/[#/](.*?)(设置别名|setnic(k?))(\s*)/g, "")
@@ -219,19 +214,19 @@ export class phisong extends phiPluginBase {
             if (P0Ids[0]) {
                 P0Id = P0Ids[0]
             } else {
-                sendMessage(e, phisongMessages.setnick.songNotFound(msg[0]))
+                await sendMessage(e, phisongMessages.setnick.songNotFound(msg[0]))
                 return true
             }
             if (P0Id in getInfo.fuzzysongsnick(parts[1], 1)) {
                 /**已经添加过该别名 */
-                sendMessage(e, phisongMessages.setnick.aliasExists(P0Id, parts[1]))
+                await sendMessage(e, phisongMessages.setnick.aliasExists(P0Id, parts[1]))
                 return true
             } else {
                 getInfo.setnick(P0Id, parts[1])
-                sendMessage(e, phisongMessages.setnick.done)
+                await sendMessage(e, phisongMessages.setnick.done)
             }
         } else {
-            sendMessage(e, phisongMessages.setnick.formatError)
+            await sendMessage(e, phisongMessages.setnick.formatError)
         }
         return true
     }
@@ -242,14 +237,9 @@ export class phisong extends phiPluginBase {
      */
     async ill(e) {
 
-        if (await getBanGroup.get(e, 'ill')) {
-            sendMessage(e, phisongMessages.ill.banned, { at: true })
-            return false
-        }
-
         let msg = e.msg.replace(/[#/](.*?)(曲绘|ill|Ill)(\s*)/, "")
         if (!msg) {
-            sendMessage(e, phisongMessages.ill.specifySong(), { at: true })
+            await sendMessage(e, phisongMessages.ill.specifySong(), { at: true })
             return true
         }
         let ids = getInfo.fuzzysongsnick(msg)
@@ -257,14 +247,14 @@ export class phisong extends phiPluginBase {
             let msgRes
 
             if (!ids[1]) {
-                sendMessage(e, phisongMessages.ill.image(await getPic.GetSongsIllAtlas(e, ids[0])), { at: true })
+                await sendMessage(e, phisongMessages.ill.image(await getPic.GetSongsIllAtlas(e, ids[0])), { at: true })
             } else {
-                this.choseMutiNick(e, ids, {}, async (e, id) => {
-                    sendMessage(e, phisongMessages.ill.image(await getPic.GetSongsIllAtlas(e, id)), { at: true });
+                await this.choseMutiNick(e, ids, {}, async (e, id) => {
+                    await sendMessage(e, phisongMessages.ill.image(await getPic.GetSongsIllAtlas(e, id)), { at: true });
                 })
             }
         } else {
-            sendMessage(e, phisongMessages.ill.notFound(msg), { at: true })
+            await sendMessage(e, phisongMessages.ill.notFound(msg), { at: true })
             return false
         }
         return true
@@ -276,11 +266,6 @@ export class phisong extends phiPluginBase {
      * @param {botEvent} e
      */
     async randmic(e) {
-
-        if (await getBanGroup.get(e, 'randmic')) {
-            sendMessage(e, phisongMessages.randmic.banned, { at: true })
-            return false
-        }
 
         let msg = e.msg.replace(/^[#/](.*?)(随机|rand)(\s*)/, "")
         let isask = [1, 1, 1, 1]
@@ -302,7 +287,7 @@ export class phisong extends phiPluginBase {
         if (rank[0]) {
             if (rank[0].includes('+')) {
                 if (rank[1]) {
-                    sendMessage(e, phisongMessages.randmic.plusRangeUnsupported(), { at: true, quote: true })
+                    await sendMessage(e, phisongMessages.randmic.plusRangeUnsupported(), { at: true, quote: true })
                     return true
                 } else {
                     bottom = Number(rank[0].replace('+', ''))
@@ -311,7 +296,7 @@ export class phisong extends phiPluginBase {
             } else if (rank[0].includes('-') && !rank[1]) {
                 const tb = Number(rank[0].replace('-', ''))
                 if (isNaN(tb)) {
-                    sendMessage(e, phisongMessages.randmic.invalidBelow(rank[0]), { at: true, quote: true })
+                    await sendMessage(e, phisongMessages.randmic.invalidBelow(rank[0]), { at: true, quote: true })
                     return true
                 } else {
                     bottom = 0
@@ -322,14 +307,14 @@ export class phisong extends phiPluginBase {
                 if (rank[1]) {
                     const tt = Number(rank[1])
                     if (isNaN(tb) || isNaN(tt)) {
-                        sendMessage(e, phisongMessages.randmic.invalidRange(rank[0], rank[1]), { at: true, quote: true })
+                        await sendMessage(e, phisongMessages.randmic.invalidRange(rank[0], rank[1]), { at: true, quote: true })
                         return true
                     }
                     top = Math.max(tb, tt)
                     bottom = Math.min(tb, tt)
                 } else {
                     if (isNaN(tb)) {
-                        sendMessage(e, phisongMessages.randmic.invalidValue(rank[0]), { at: true, quote: true })
+                        await sendMessage(e, phisongMessages.randmic.invalidValue(rank[0]), { at: true, quote: true })
                         return true
                     } else {
                         top = bottom = tb
@@ -364,13 +349,13 @@ export class phisong extends phiPluginBase {
         }
 
         if (!songsname[0]) {
-            sendMessage(e, phisongMessages.randmic.notFound(bottom, top, `${isask[0] ? `${Level[0]} ` : ''}${isask[1] ? `${Level[1]} ` : ''}${isask[2] ? `${Level[2]} ` : ''}${isask[3] ? `${Level[3]} ` : ''}`), { at: true, quote: true })
+            await sendMessage(e, phisongMessages.randmic.notFound(bottom, top, `${isask[0] ? `${Level[0]} ` : ''}${isask[1] ? `${Level[1]} ` : ''}${isask[2] ? `${Level[2]} ` : ''}${isask[3] ? `${Level[3]} ` : ''}`), { at: true, quote: true })
             return true
         }
 
         let result = songsname[randbt(songsname.length - 1)]
 
-        sendMessage(e, phisongMessages.randmic.image(await picmodle.rand(e, result)), { at: true })
+        await sendMessage(e, phisongMessages.randmic.image(await picmodle.rand(e, result)), { at: true })
         return true
     }
 
@@ -380,11 +365,6 @@ export class phisong extends phiPluginBase {
      */
     async alias(e) {
 
-        if (await getBanGroup.get(e, 'alias')) {
-            sendMessage(e, phisongMessages.alias.banned, { at: true })
-            return false
-        }
-
         let msg = e.msg.replace(/[#/](.*?)alias(\s*)/, "")
         let id = getInfo.info(/**@type {idString} */(msg))?.id;
         let ids = id ? [id] : getInfo.fuzzysongsnick(msg);
@@ -393,7 +373,7 @@ export class phisong extends phiPluginBase {
          * @param {botEvent} e 
          * @param {idString} id 
          */
-        function makeNickMsg(e, id) {
+        async function makeNickMsg(e, id) {
             let info = getInfo.info(id)
             let nicks = ['======================\n已有别名：']
             const usernick = Config.getUserCfg('nickconfig')
@@ -407,17 +387,17 @@ export class phisong extends phiPluginBase {
             }
             // console.info(getInfo.nicklist)
             // console.info(info.song)
-            sendMessage(e, phisongMessages.alias.info(getPic.getIll(id), id, info?.song, nicks), { at: true })
+            await sendMessage(e, phisongMessages.alias.info(getPic.getIll(id), id, info?.song, nicks), { at: true })
         }
 
         if (ids[0]) {
             if (!ids[1]) {
-                makeNickMsg(e, ids[0])
+                await makeNickMsg(e, ids[0])
             } else {
-                this.choseMutiNick(e, ids, {}, (e, id) => makeNickMsg(e, id));
+                await this.choseMutiNick(e, ids, {}, (e, id) => makeNickMsg(e, id));
             }
         } else {
-            sendMessage(e, phisongMessages.alias.notFound(msg), { at: true, quote: true })
+            await sendMessage(e, phisongMessages.alias.notFound(msg), { at: true, quote: true })
         }
     }
 
@@ -427,20 +407,15 @@ export class phisong extends phiPluginBase {
      */
     async comrks(e) {
 
-        if (await getBanGroup.get(e, 'comrks')) {
-            sendMessage(e, phisongMessages.comrks.banned, { at: true })
-            return false
-        }
-
         let msg = e.msg.replace(/^[#/].*(com|计算)\s*/, '')
         let data = msg.split(' ')
         let data0 = Number(data[0])
         let data1 = Number(data[1])
         if (data && data1 && data0 > 0 && data0 <= 18 && data1 > 0 && data1 <= 100) {
-            sendMessage(e, phisongMessages.comrks.result(data0, data1, fCompute.rks(Number(data1), Number(data0))), { at: true, quote: true })
+            await sendMessage(e, phisongMessages.comrks.result(data0, data1, fCompute.rks(Number(data1), Number(data0))), { at: true, quote: true })
             return true
         } else {
-            sendMessage(e, phisongMessages.comrks.formatError(), { at: true })
+            await sendMessage(e, phisongMessages.comrks.formatError(), { at: true })
             return false
         }
     }
@@ -451,12 +426,7 @@ export class phisong extends phiPluginBase {
      */
     async tips(e) {
 
-        if (await getBanGroup.get(e, 'tips')) {
-            sendMessage(e, phisongMessages.tips.banned, { at: true })
-            return false
-        }
-
-        sendMessage(e, phisongMessages.tips.text(getInfo.tips[fCompute.randInt(0, getInfo.tips.length - 1)]), { at: true })
+        await sendMessage(e, phisongMessages.tips.text(getInfo.tips[fCompute.randInt(0, getInfo.tips.length - 1)]), { at: true })
     }
 
     /**
@@ -465,11 +435,6 @@ export class phisong extends phiPluginBase {
      * @returns 
      */
     async randClg(e) {
-        if (await getBanGroup.get(e, 'randClg')) {
-            sendMessage(e, phisongMessages.randClg.banned, { at: true })
-            return false
-        }
-
         let songReg = /[\(（].*[\)）]/
         let arg = e.msg.replace(/^.*?randClg\s*/i, '')
         let songReq = arg.match(songReg)?.[0].replace(/[\(\)（）]/g, "") ?? ""
@@ -510,7 +475,7 @@ export class phisong extends phiPluginBase {
 
         let shiftNum = NumList.shift()
         if (!shiftNum) {
-            sendMessage(e, phisongMessages.randClg.notFound, { at: true })
+            await sendMessage(e, phisongMessages.randClg.notFound, { at: true })
             return true;
         }
         let res = undefined;
@@ -538,7 +503,7 @@ export class phisong extends phiPluginBase {
                 })
             }
 
-            sendMessage(e, phisongMessages.randClg.image(await picmodle.common(e, 'clg', {
+            await sendMessage(e, phisongMessages.randClg.image(await picmodle.common(e, 'clg', {
                 songs,
                 tot_clg: Math.floor(res[0].difficulty) + Math.floor(res[1].difficulty) + Math.floor(res[2].difficulty),
                 background: getInfo.getill(getInfo.illlist[Number((Math.random() * (getInfo.illlist.length - 1)).toFixed(0))], 'blur'),
@@ -550,7 +515,7 @@ export class phisong extends phiPluginBase {
             // ans += `${getInfo.idgetsong(res[2].id)} ${res[2].rank} ${res[2].difficulty}\n`
             // ans += `difficulty: ${Math.floor(res[0].difficulty) + Math.floor(res[1].difficulty) + Math.floor(res[2].difficulty)}`
         } else {
-            sendMessage(e, phisongMessages.randClg.notFound, { at: true })
+            await sendMessage(e, phisongMessages.randClg.notFound, { at: true })
         }
 
         return true;
@@ -563,10 +528,6 @@ export class phisong extends phiPluginBase {
      */
     async newSong(e) {
 
-        if (await getBanGroup.get(e, 'newSong')) {
-            sendMessage(e, phisongMessages.newSong.banned, { at: true })
-            return false
-        }
         /**
          * @type {{ cnt: any; col?: number; row?: number; color?: string; bkg?: string; }[][]}
          */
@@ -655,21 +616,16 @@ export class phisong extends phiPluginBase {
      */
     async table(e) {
 
-        if (await getBanGroup.get(e, 'table')) {
-            sendMessage(e, phisongMessages.table.banned, { at: true })
-            return false
-        }
-
         const difMatch = e.msg.match(/[0-9]+/)
         let dif = Number(difMatch?.[0])
 
         if (!difMatch) {
-            sendMessage(e, phisongMessages.table.specifyDifficulty(), { at: true, quote: true })
+            await sendMessage(e, phisongMessages.table.specifyDifficulty(), { at: true, quote: true })
             return false
         }
 
         if (dif > getInfo.MAX_DIFFICULTY) {
-            sendMessage(e, phisongMessages.table.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
+            await sendMessage(e, phisongMessages.table.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
             return false
         }
 
@@ -682,14 +638,14 @@ export class phisong extends phiPluginBase {
         if (matchVersion) {
             if (matchVersion.includes('.')) {
                 if (!getInfo.versionInfoByLabel[matchVersion]) {
-                    sendMessage(e, phisongMessages.table.versionNotFound(matchVersion), { at: true })
+                    await sendMessage(e, phisongMessages.table.versionNotFound(matchVersion), { at: true })
                     return true
                 }
                 matchVerCode = getInfo.versionInfoByLabel[matchVersion].version_code
             } else {
                 let verCodeNum = Number(matchVersion)
                 if (!getInfo.versionInfoByCode[verCodeNum]) {
-                    sendMessage(e, phisongMessages.table.versionNotFound(matchVersion), { at: true })
+                    await sendMessage(e, phisongMessages.table.versionNotFound(matchVersion), { at: true })
                     return true
                 }
                 matchVerCode = verCodeNum
@@ -701,7 +657,7 @@ export class phisong extends phiPluginBase {
         const versionInfo = getInfo.versionInfoByCode[matchVerCode]
         if (!versionInfo) {
             console.error(`[phi-plugin] 版本信息获取失败，versionCode: ${matchVerCode}`);
-            sendMessage(e, phisongMessages.table.unknownError, { at: true })
+            await sendMessage(e, phisongMessages.table.unknownError, { at: true })
             return true
         }
 
@@ -732,7 +688,7 @@ export class phisong extends phiPluginBase {
 
         }
 
-        sendMessage(e, phisongMessages.table.image(await picmodle.common(e, 'table', data)), { at: true });
+        await sendMessage(e, phisongMessages.table.image(await picmodle.common(e, 'table', data)), { at: true });
 
     }
 
@@ -742,16 +698,12 @@ export class phisong extends phiPluginBase {
      * @returns 
      */
     async difHis(e) {
-        if (await getBanGroup.get(e, 'table')) {
-            sendMessage(e, phisongMessages.difHis.banned, { at: true })
-            return false
-        }
         const songstr = e.msg.replace(fCompute.getRexWithCmdHead('difhis(tory)?'), '')
-        this.choseMutiNick(e, getInfo.fuzzysongsnick(songstr), {}, async (e, id) => {
+        await this.choseMutiNick(e, getInfo.fuzzysongsnick(songstr), {}, async (e, id) => {
             const difhistory = getInfo.historyDifficultyBySongId[id];
             const verinfo = getInfo.versionInfoByCode;
             if (!difhistory) {
-                sendMessage(e, phisongMessages.difHis.notFound(songstr), { at: true })
+                await sendMessage(e, phisongMessages.difHis.notFound(songstr), { at: true })
                 return
             }
 
@@ -817,7 +769,7 @@ export class phisong extends phiPluginBase {
                 theme: (await getNotes.getNotesData(e.user_id))?.theme || 'star',
             }
 
-            sendMessage(e, phisongMessages.difHis.image(await picmodle.common(e, 'difficultyHistory', picData)), { at: true });
+            await sendMessage(e, phisongMessages.difHis.image(await picmodle.common(e, 'difficultyHistory', picData)), { at: true });
         })
     }
 
@@ -830,27 +782,21 @@ export class phisong extends phiPluginBase {
 
         const credentials = UserCredentials.fromEvent(e)
 
-        if (await getBanGroup.get(e, 'comment') || !(await Config.getUserCfg('config', 'allowComment'))) {
-            sendMessage(e, phisongMessages.comment.banned, { at: true })
+        if (!(await Config.getUserCfg('config', 'allowComment'))) {
+            await sendMessage(e, phisongMessages.comment.banned, { at: true })
             return false
-        }
-
-        let { save } = await send.getsave_result(e) || {};
-
-        if (!save) {
-            return true
         }
 
         const sessionToken = await credentials.getSessionToken()
 
         if (!sessionToken) {
-            sendMessage(e, phisongMessages.comment.needToken, { at: true })
+            await sendMessage(e, phisongMessages.comment.needToken, { at: true })
             return true
         }
 
         let msg = e.msg.replace(/[#/](.*?)(comment|cmt|评论|评价)(\s*)/, "");
         if (!msg) {
-            sendMessage(e, phisongMessages.comment.specifySong(), { at: true })
+            await sendMessage(e, phisongMessages.comment.specifySong(), { at: true })
             return true
         }
 
@@ -884,13 +830,13 @@ export class phisong extends phiPluginBase {
         let id = getInfo.fuzzysongsnick(nickname)?.[0]
 
         if (!id) {
-            sendMessage(e, phisongMessages.comment.notFound(nickname), { at: true, quote: true })
+            await sendMessage(e, phisongMessages.comment.notFound(nickname), { at: true, quote: true })
             return true;
         }
         let songInfo = getInfo.info(id)
         if (!songInfo) {
             logger.error(`[phi-plugin] 评论时获取曲目信息失败，id: ${id}`);
-            sendMessage(e, phisongMessages.comment.unknownError, { at: true })
+            await sendMessage(e, phisongMessages.comment.unknownError, { at: true })
             return true;
         }
         if (!songInfo.sp_vis) {
@@ -898,10 +844,10 @@ export class phisong extends phiPluginBase {
                 rankKind = 'IN';
                 rankNum = 2;
             } else if (rankNum == -1) {
-                sendMessage(e, phisongMessages.comment.invalidRank(rankKind), { at: true })
+                await sendMessage(e, phisongMessages.comment.invalidRank(rankKind), { at: true })
                 return true;
             } else if (!songInfo.chart?.[allLevel[rankNum]]) {
-                sendMessage(e, phisongMessages.comment.noDifficulty(id, allLevel[rankNum]), { at: true })
+                await sendMessage(e, phisongMessages.comment.noDifficulty(id, allLevel[rankNum]), { at: true })
                 return true;
             }
         } else {
@@ -910,11 +856,17 @@ export class phisong extends phiPluginBase {
         /** @type {string | undefined} */
         let comment = msg.match(/\n([\s\S]*)/)?.[1];
         if (!comment) {
-            sendMessage(e, phisongMessages.comment.empty, { at: true })
+            await sendMessage(e, phisongMessages.comment.empty, { at: true })
             return true
         }
         if (comment.length > 1000) {
-            sendMessage(e, phisongMessages.comment.tooLong, { at: true })
+            await sendMessage(e, phisongMessages.comment.tooLong, { at: true })
+            return true
+        }
+
+        let { save } = await send.getsave_result(e) || {};
+
+        if (!save) {
             return true
         }
 
@@ -968,7 +920,7 @@ export class phisong extends phiPluginBase {
             };
             const apiAddResult = await credentials.addComment(cmtobj)
             if (apiAddResult) {
-                sendMessage(e, phisongMessages.comment.onlineSuccess, { at: true })
+                await sendMessage(e, phisongMessages.comment.onlineSuccess, { at: true })
                 return true;
             }
         }
@@ -1018,9 +970,9 @@ export class phisong extends phiPluginBase {
             }
         };
         if (getComment.add(songId, cmtobj)) {
-            sendMessage(e, phisongMessages.comment.success, { at: true })
+            await sendMessage(e, phisongMessages.comment.success, { at: true })
         } else {
-            sendMessage(e, phisongMessages.comment.failed, { at: true })
+            await sendMessage(e, phisongMessages.comment.failed, { at: true })
         }
 
         return true;
@@ -1033,10 +985,17 @@ export class phisong extends phiPluginBase {
      */
     async recallComment(e) {
         const credentials = UserCredentials.fromEvent(e)
-        if (await getBanGroup.get(e, 'recallComment') || !(await Config.getUserCfg('config', 'allowComment'))) {
-            sendMessage(e, phisongMessages.recallComment.banned, { at: true })
+        if (!(await Config.getUserCfg('config', 'allowComment'))) {
+            await sendMessage(e, phisongMessages.recallComment.banned, { at: true })
             return false
         }
+        let commentId = e.msg.match(/[0-9]+/)?.[0];
+
+        if (!commentId) {
+            await sendMessage(e, phisongMessages.recallComment.specifyId(), { at: true })
+            return true;
+        }
+
         let save;
         const sessionToken = await credentials.getSessionToken()
         if (!e.isMaster) {
@@ -1046,16 +1005,9 @@ export class phisong extends phiPluginBase {
             }
 
             if (!sessionToken) {
-                sendMessage(e, phisongMessages.comment.needToken, { at: true })
+                await sendMessage(e, phisongMessages.comment.needToken, { at: true })
                 return true
             }
-        }
-
-        let commentId = e.msg.match(/[0-9]+/)?.[0];
-
-        if (!commentId) {
-            sendMessage(e, phisongMessages.recallComment.specifyId(), { at: true })
-            return true;
         }
 
         let comment = getComment.getByCommentId(commentId)
@@ -1063,22 +1015,21 @@ export class phisong extends phiPluginBase {
             if (await canUseApi(e)) {
                 const delResult = await credentials.deleteComment(commentId)
                 if (delResult) {
-                    sendMessage(e, phisongMessages.recallComment.onlineDeleted, { at: true })
+                    await sendMessage(e, phisongMessages.recallComment.onlineDeleted, { at: true })
                     return true;
                 }
             }
-            sendMessage(e, phisongMessages.recallComment.notFound(commentId), { at: true })
+            await sendMessage(e, phisongMessages.recallComment.notFound(commentId), { at: true })
             return true;
         }
 
         if (!e.isMaster && !(comment.sessionToken == sessionToken || comment.userObjectId == save?.saveInfo.objectId)) {
-            sendMessage(e, phisongMessages.recallComment.noPermission, { at: true })
+            await sendMessage(e, phisongMessages.recallComment.noPermission, { at: true })
             return true;
         }
 
-        getComment.del(commentId) ?
-            sendMessage(e, phisongMessages.recallComment.deleted, { at: true }) :
-            sendMessage(e, phisongMessages.recallComment.deleteFailed, { at: true })
+        const reply = getComment.del(commentId) ? phisongMessages.recallComment.deleted : phisongMessages.recallComment.deleteFailed
+        await sendMessage(e, reply, { at: true })
     }
 
     /**
@@ -1088,11 +1039,6 @@ export class phisong extends phiPluginBase {
      */
     async myComment(e) {
         const credentials = UserCredentials.fromEvent(e)
-        if (await getBanGroup.get(e, 'myComment')) {
-            sendMessage(e, phisongMessages.myComment.banned, { at: true })
-            return false
-        }
-
         let { save } = await send.getsave_result(e) || {};
 
         if (!save) {
@@ -1104,9 +1050,9 @@ export class phisong extends phiPluginBase {
             if (comments) {
 
                 if (comments && comments.length > 0) {
-                    sendMessage(e, phisongMessages.myComment.content(comments, fCompute.formatDate), { at: true });
+                    await sendMessage(e, phisongMessages.myComment.content(comments, fCompute.formatDate), { at: true });
                 } else {
-                    sendMessage(e, phisongMessages.myComment.empty, { at: true })
+                    await sendMessage(e, phisongMessages.myComment.empty, { at: true })
                 }
                 return true;
             }
@@ -1122,7 +1068,7 @@ export class phisong extends phiPluginBase {
         const info = await TapInfo.PgrTapNotice(1);
         if (info) {
             const img = await picmodle.common(e, 'newnotice', info);
-            sendMessage(e, phisongMessages.notice.image(img), { at: true });
+            await sendMessage(e, phisongMessages.notice.image(img), { at: true });
         }
     }
 }

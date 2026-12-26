@@ -1,3 +1,4 @@
+import { gameKey } from '../../components/command/context.js'
 import common from '../../components/common.js'
 import Config from '../../components/Config.js'
 import logger from '../../components/Logger.js'
@@ -86,13 +87,6 @@ const ifeCNMap = {
     'lineMode': '线稿'
 }
 
-/**
- * @param {botEvent} e
- * @returns {string}
- */
-function groupKey(e) {
-    return String(e.group_id || e.chatId || e.user_id)
-}
 
 export default new class guessIll {
     /**
@@ -101,13 +95,13 @@ export default new class guessIll {
      * @param {GameList} gameList
      */
     async start(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         if (ansList[group_id]) {
-            sendMessage(e, guessIllMessages.start.alreadyStarted, { quote: true })
+            await sendMessage(e, guessIllMessages.start.alreadyStarted, { quote: true })
             return true
         }
         if (songIdList.length == 0) {
-            sendMessage(e, guessIllMessages.start.noIllustration)
+            await sendMessage(e, guessIllMessages.start.noIllustration)
             return true
         }
 
@@ -129,7 +123,7 @@ export default new class guessIll {
             ++cnnt
             if (cnnt >= 50) {
                 logger.error(`[phi guess]抽取曲目失败，请检查曲库设置`)
-                sendMessage(e, guessIllMessages.start.drawFailed)
+                await sendMessage(e, guessIllMessages.start.drawFailed)
                 return
             }
             songId = getRandomSong(e)
@@ -246,7 +240,7 @@ export default new class guessIll {
         }
         logger.info(data)
 
-        sendMessage(e, guessIllMessages.start.intro(
+        await sendMessage(e, guessIllMessages.start.intro(
                 Config.getUserCfg('config', 'GuessTipCd'),
                 level,
                 data.chosenInterferences.length ? data.chosenInterferences.join('、') : '无干扰',
@@ -340,9 +334,9 @@ export default new class guessIll {
             }
 
             if (Config.getUserCfg('config', 'GuessTipRecall'))
-                sendMessage(e, guessIllMessages.tip.update(remsg[0], remsg[1]), { recallMsg: Config.getUserCfg('config', 'GuessTipCd') + 1 })
+                await sendMessage(e, guessIllMessages.tip.update(remsg[0], remsg[1]), { recallMsg: Config.getUserCfg('config', 'GuessTipCd') + 1 })
             else
-                sendMessage(e, guessIllMessages.tip.update(remsg[0], remsg[1]))
+                await sendMessage(e, guessIllMessages.tip.update(remsg[0], remsg[1]))
 
         }
 
@@ -379,7 +373,7 @@ export default new class guessIll {
      * @param {GameList} gameList
      */
     async guess(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         const { msg } = e
         if (ansList[group_id]) {
             eList[group_id] = e
@@ -393,14 +387,14 @@ export default new class guessIll {
                             delete ansList[group_id]
                             delete gameList[group_id]
                             delete eList[group_id]
-                            sendMessage(e, guessIllMessages.guess.correct(await getPic.GetSongsInfoAtlas(e, t)), { at: true, quote: true })
+                            await sendMessage(e, guessIllMessages.guess.correct(await getPic.GetSongsInfoAtlas(e, t)), { at: true, quote: true })
                             return true
                         }
                     }
                     if (ids[1]) {
-                        sendMessage(e, guessIllMessages.guess.wrongRaw(ans), { at: true, quote: true, recallMsg: 5 })
+                        await sendMessage(e, guessIllMessages.guess.wrongRaw(ans), { at: true, quote: true, recallMsg: 5 })
                     } else {
-                        sendMessage(e, guessIllMessages.guess.wrongSong(getInfo.info(ids[0])?.song ?? ids[0]), { at: true, quote: true, recallMsg: 5 })
+                        await sendMessage(e, guessIllMessages.guess.wrongSong(getInfo.info(ids[0])?.song ?? ids[0]), { at: true, quote: true, recallMsg: 5 })
                     }
                     return false
                 }
@@ -416,7 +410,7 @@ export default new class guessIll {
      * @returns 
      */
     async ans(e, gameList) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
         if (ansList[group_id]) {
             const t = ansList[group_id]
             delete ansList[group_id]
@@ -433,7 +427,7 @@ export default new class guessIll {
      * @param {any} e
      */
     async mix(e) {
-        const group_id = groupKey(e)
+        const group_id = gameKey(e)
 
         if (ansList[group_id]) {
             await sendMessage(e, guessIllMessages.mix.running, { quote: true })
@@ -468,7 +462,7 @@ async function gameover(e, data) {
     data.ans = data.illustration
     data.style = 1
     await sendMessage(e, guessIllMessages.ans.image(await picmodle.guess(e, data)))
-    delete eList[groupKey(e)]
+    delete eList[gameKey(e)]
 }
 
 /**
@@ -846,7 +840,7 @@ function checkRemainingInterferences(data, fnc) {
  */
 function getRandomSong(e) {
     //对象解构提取groupid
-    const group_id = groupKey(e)
+    const group_id = gameKey(e)
 
     //计算曲目的总权重
     const totalWeight = Object.values(songweights[group_id]).reduce((total, weight) => total + weight, 0)

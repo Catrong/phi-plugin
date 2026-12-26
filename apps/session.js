@@ -1,3 +1,5 @@
+import { ownSave } from '../model/user/commandSave.js'
+import { logCommandError } from '../components/command/executeCommand.js'
 import Config from '../components/Config.js'
 import send from '../model/render/send.js'
 import Save from '../model/save/Save.js'
@@ -5,12 +7,9 @@ import ScoreHistory from '../model/save/scoreHistory.js'
 import getQRcode from '../lib/getQRcode.js'
 import common from '../components/common.js'
 import fCompute from '../model/game/fCompute.js'
-import getBanGroup from '../model/user/getBanGroup.js';
 import { allLevel, redisPath } from "../model/game/constNum.js"
-import makeRequest from '../model/api/makeRequest.js'
 import saveHistory from '../model/save/saveHistory.js'
 import getNotes from '../model/user/getNotes.js'
-import { APII18NCN } from '../model/game/constNum.js'
 import phiPluginBase from '../components/baseClass.js'
 import logger from '../components/Logger.js'
 import segment from '../components/segment.js'
@@ -33,23 +32,31 @@ export class phisstk extends phiPluginBase {
             priority: 1000,
             rule: [
                 {
-                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(cn|gb)?(绑定|bind).*$`,
+                    reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(?<region>cn|gb)?(?:绑定|bind)(?<input>.*)$`,
+                    access: { feature: 'bind', denied: sessionMessages.bind.banned },
+                    writesUserData: true,
                     fnc: 'bind'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(更新存档|update)$`,
+                    access: { feature: 'update', denied: sessionMessages.update.banned },
+                    writesUserData: true,
                     fnc: 'update'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(解绑|unbind)$`,
+                    access: { feature: 'unbind', denied: sessionMessages.unbind.banned },
+                    confirm: 'doUnbind',
                     fnc: 'unbind'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)(clean)$`,
+                    confirm: 'doClean',
                     fnc: 'clean'
                 },
                 {
                     reg: `^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)session[tT]oken$`,
+                    privateOnly: sessionMessages.getSstk.privateOnly,
                     fnc: 'getSstk'
                 }
             ]
@@ -66,18 +73,15 @@ export class phisstk extends phiPluginBase {
 
         const credentials = UserCredentials.fromEvent(e)
 
-        if (await getBanGroup.get(e, 'bind')) {
-            sendMessage(e, sessionMessages.bind.banned, { at: true })
-            return false
+        const { region, input } = this.commandArgs('bind', e)
+        const value = input.trim()
+        if (value && !/^(?:[0-9a-zA-Z]{25}|qrcode|[0-9]+)$/.test(value)) {
+            await sendMessage(e, sessionMessages.bind.missingToken(), { at: true })
+            return true
         }
-
-        let sessionToken =/**@type {phigrosToken} */ (e.msg.replace(/[#/](.*?)(cn|gb)?(绑定|bind)(\s*)/, "").match(/[0-9a-zA-Z]{25}|qrcode/g)?.[0])
-        const useWhich = e.msg.match(/[#/](.*?)(cn|gb)?(绑定|bind)(\s*)/)?.[2]
-
-        /** @type {boolean} */
-        let isGlobal = useWhich ? useWhich === 'gb' : Config.getUserCfg('config', 'defaultGlobal');
+        let sessionToken = value === 'qrcode' || value.length === 25 ? /** @type {phigrosToken} */ (value) : undefined
+        const isGlobal = region ? region === 'gb' : Config.getUserCfg('config', 'defaultGlobal')
         const allowApi = await canUseApi(e)
-        let apiBindingSucceeded = false
 
         /**精简回复模式：仅发送二维码、绑定成功提示、成绩更新图与API不可用提示，避免官方Bot被动回复超出条数限制 */
         const simpleReply = Config.getUserCfg('config', 'SimpleBindReply')
@@ -85,28 +89,24 @@ export class phisstk extends phiPluginBase {
         let localPhigrosToken = await credentials.getSessionToken()
 
         if (!sessionToken) {
-            let apiId = e.msg.replace(/[#/](.*?)(绑定|bind)(\s*)/, "").match(/[0-9]+/g)?.[0]
-            if (apiId && allowApi) {
+            const apiId = value
+            if (apiId && !allowApi) {
+                await sendMessage(e, sessionMessages.bind.apiUnavailable, { at: true })
+                return true
+            }
+            if (apiId) {
                 const result = await credentials.bindWithApiId(apiId)
                 if (result?.apiUserId) {
                     let updateData = await credentials.getUpdatedSaveFromApi()
-                    let history = await credentials.getCloudHistory(['data', 'rks', 'scoreHistory'])
-                    if (updateData && history) await build(e, updateData, history, 'bind', { simpleReply, apiUserId: result.apiUserId })
-                    else sendMessage(e, sessionMessages.bind.apiSaveUnavailable, { at: true })
+                    if (updateData) await build(e, updateData, updateData.history, 'bind', { simpleReply, apiUserId: result.apiUserId })
+                    else await sendMessage(e, sessionMessages.bind.apiSaveUnavailable, { at: true })
                     return true
                 }
-                if (!result) {
-                    sendMessage(e, sessionMessages.bind.apiUserNotFound(apiId || ''), { at: true })
-                    return false
-                }
-            } else {
-                if (apiId) {
-                    sendMessage(e, sessionMessages.bind.apiUnavailable, { at: true })
-                    return false
-                }
+                await sendMessage(e, sessionMessages.bind.apiUserNotFound(apiId), { at: true })
+                return true
             }
             if (!localPhigrosToken) {
-                sendMessage(e, sessionMessages.bind.missingToken(), { at: true })
+                await sendMessage(e, sessionMessages.bind.missingToken(), { at: true })
                 return false
             }
 
@@ -155,7 +155,7 @@ export class phisstk extends phiPluginBase {
                 }
                 if (!result.success) {
                     if (result.data.error == "authorization_waiting" && !flag) {
-                        if (!simpleReply) sendMessage(e, sessionMessages.bind.qrcodeScanned, { at: true, recallMsg: 10 });
+                        if (!simpleReply) await sendMessage(e, sessionMessages.bind.qrcodeScanned, { at: true, recallMsg: 10 });
                         platform.recall(e, qrCodeMsg)
                         flag = true;
                     }
@@ -169,14 +169,14 @@ export class phisstk extends phiPluginBase {
             redis.del(timeOutKey)
 
             if (!result.success) {
-                sendMessage(e, sessionMessages.bind.timeout, { at: true });
+                await sendMessage(e, sessionMessages.bind.timeout, { at: true });
                 return true
             }
             try {
                 sessionToken = await getQRcode.getSessionToken(result, isGlobal);
             } catch (err) {
-                logger.error(err)
-                sendMessage(e, sessionMessages.bind.tokenFailed(err), { at: true })
+                logCommandError('session', err)
+                await sendMessage(e, sessionMessages.bind.tokenFailed, { at: true })
                 return true
             }
         }
@@ -185,40 +185,28 @@ export class phisstk extends phiPluginBase {
 
         if (!simpleReply && !Config.getUserCfg('config', 'isGuild')) {
 
-            sendMessage(e, sessionMessages.bind.binding, { recallMsg: 5 })
+            await sendMessage(e, sessionMessages.bind.binding, { recallMsg: 5 })
             // return true
         }
 
         if (allowApi) {
-            try {
-
-                let result = await credentials.bindWithSessionToken(sessionToken, isGlobal)
-                if (result?.apiUserId) {
-                    apiBindingSucceeded = true
-                    let updateData = await credentials.getUpdatedSaveFromApi()
-                    let history = await credentials.getCloudHistory(['data', 'rks', 'scoreHistory'])
-                    if (updateData && history) await build(e, updateData, history, 'bind', { simpleReply, apiUserId: result.apiUserId })
-                    else sendMessage(e, sessionMessages.bind.apiSaveUnavailable, { at: true })
-                    return true
-                }
-                logger.warn('[phi-plugin] API绑定未完成，将改用当前 Bot 本地绑定')
-            } catch (err) {
-                logger.warn('[phi-plugin] API绑定异常，将仅更改本地绑定状态', err)
+            const result = await credentials.bindWithSessionToken(sessionToken, isGlobal)
+            if (result?.apiUserId) {
+                const updateData = await credentials.getUpdatedSaveFromApi()
+                if (updateData) await build(e, updateData, updateData.history, 'bind', { simpleReply, apiUserId: result.apiUserId })
+                else await sendMessage(e, sessionMessages.bind.apiSaveUnavailable, { at: true })
+                return true
             }
+            logger.warn('[phi-plugin] API绑定未完成，将改用当前 Bot 本地绑定')
         }
 
-
-
         try {
-            let updateData = apiBindingSucceeded
-                ? await credentials.getUpdatedSaveFromLocal(sessionToken, isGlobal)
-                : await credentials.bindLocallyWithSessionToken(sessionToken, isGlobal)
-            if (!updateData) return true;
-            let history = await credentials.getLocalHistory()
-            await build(e, updateData, history, 'bind', { simpleReply })
+            const updateData = await credentials.bindLocallyWithSessionToken(sessionToken, isGlobal)
+            if (!updateData) throw new Error('本地绑定失败')
+            await build(e, updateData, updateData.history, 'bind', { simpleReply })
         } catch (error) {
-            logger.error(error)
-            sendMessage(e, sessionMessages.bind.updateFailed(error), { at: true })
+            logCommandError('session', error)
+            await sendMessage(e, sessionMessages.bind.updateFailed, { at: true })
         }
 
         return true
@@ -230,59 +218,20 @@ export class phisstk extends phiPluginBase {
      * @returns
      */
     async update(e) {
-
-        const credentials = UserCredentials.fromEvent(e)
-
-        if (await getBanGroup.get(e, 'update')) {
-            sendMessage(e, sessionMessages.update.banned, { at: true })
-            return false
-        }
-        let updateData;
-        let history;
         if (!Config.getUserCfg('config', 'isGuild') || !e.isGroup) {
-            sendMessage(e, sessionMessages.update.updating, { quote: true, recallMsg: 5 })
+            await sendMessage(e, sessionMessages.update.updating, { quote: true, recallMsg: 5 })
         }
-        if (await canUseApi(e)) {
-            try {
-
-
-                updateData = await credentials.getUpdatedSaveFromApi()
-                history = await credentials.getCloudHistory(['data', 'rks', 'scoreHistory'])
-            } catch (/**@type {any} */ err) {
-                if (err?.message != APII18NCN.userNotFound) {
-                    makeRequest.handleApiError(e, err, {
-                        errorPrefix: '从API获取存档失败，本次更新将使用本地数据QAQ！',
-                        notifyUser: true,
-                        logTag: 'API错误 update from api',
-                        loggerLevel: 'warn'
-                    })
-                }
-            }
+        const result = await ownSave(e)
+        if (!result.ok) {
+            const message = result.reason === 'UNBOUND' ? sessionMessages.update.noSave() : sessionMessages.update.failed
+            await sendMessage(e, message, { quote: true })
+            return true
         }
-        if (!updateData || !history) {
-
-            let session = await credentials.getSessionToken()
-            if (!session) {
-                sendMessage(e, sessionMessages.update.noSave(), { quote: true })
-                return true
-            }
-
-            try {
-                updateData = await credentials.getUpdatedSaveFromLocal(session)
-                if (!updateData) return true;
-                history = await credentials.getLocalHistory()
-            } catch (error) {
-                logger.error(error)
-                sendMessage(e, sessionMessages.update.tokenFailed(error), { at: true })
-                return true
-            }
-        }
-
         try {
-            await build(e, updateData, history, 'update')
+            await build(e, result, result.history, 'update')
         } catch (error) {
-            logger.error(error)
-            sendMessage(e, sessionMessages.update.failed(error), { at: true })
+            logCommandError('session', error)
+            await sendMessage(e, sessionMessages.update.failed, { at: true })
         }
 
         return true
@@ -296,64 +245,33 @@ export class phisstk extends phiPluginBase {
 
         const credentials = UserCredentials.fromEvent(e)
 
-        if (await getBanGroup.get(e, 'unbind')) {
-            sendMessage(e, sessionMessages.unbind.banned, { at: true })
-            return false
-        }
-
 
         const { sessionToken, apiId } = await credentials.getLocalCredentials()
         if (!sessionToken && !apiId) {
-            sendMessage(e, sessionMessages.unbind.noCredentials, { at: true })
+            await sendMessage(e, sessionMessages.unbind.noCredentials, { at: true })
             return false
         }
 
         this.setContext('doUnbind', false, 30, sessionMessages.unbind.timeout.text)
 
-        sendMessage(e, sessionMessages.unbind.confirm, { at: true })
+        await sendMessage(e, sessionMessages.unbind.confirm, { at: true })
 
         return true
     }
 
     async doUnbind() {
-
-        let e = this.e
-        const credentials = UserCredentials.fromEvent(e)
-
-        let msg = e.msg.replace(' ', '')
-
-        if (msg == '确认') {
-            let flag = true
-            try {
-                await credentials.unbindAndReport()
-            } catch (/**@type {any} */err) {
-                sendMessage(e, sessionMessages.unbind.failed(err), { at: true })
-                logger.error(err)
-                flag = false
-            }
-            if (flag) try {
-                let pluginData = await getNotes.getNotesData(e.user_id)
-
-                if (pluginData) {
-                    if (pluginData) {
-                        pluginData.task = []
-                    }
-                    getNotes.putNotesData(e.user_id, pluginData)
-                }
-            } catch (/**@type {any} */err) {
-                sendMessage(e, sessionMessages.unbind.failed(err), { at: true })
-                logger.error(err)
-                flag = false
-            }
-            if (flag) {
-                sendMessage(e, sessionMessages.unbind.success, { at: true })
-            } else {
-                sendMessage(e, sessionMessages.unbind.noSave, { at: true })
-            }
-        } else {
-            sendMessage(e, sessionMessages.unbind.cancelled, { at: true })
-        }
+        const e = this.e
         this.finish('doUnbind', false)
+        if (e.msg.trim() !== '确认') {
+            await sendMessage(e, sessionMessages.unbind.cancelled, { at: true })
+            return true
+        }
+        await UserCredentials.fromEvent(e).unbindAndReport()
+        const data = await getNotes.getNotesData(e.user_id)
+        data.task = []
+        getNotes.saveOrThrow(e.user_id, data)
+        await sendMessage(e, sessionMessages.unbind.success, { at: true })
+        return true
     }
 
     /**
@@ -364,39 +282,22 @@ export class phisstk extends phiPluginBase {
     async clean(e) {
         this.setContext('doClean', false, 30, sessionMessages.clean.timeout.text)
 
-        sendMessage(e, sessionMessages.clean.confirm, { at: true })
+        await sendMessage(e, sessionMessages.clean.confirm, { at: true })
 
         return true
     }
 
     async doClean() {
-
-        let e = this.e
-        const credentials = UserCredentials.fromEvent(e)
-
-        let msg = e.msg.replace(' ', '')
-
-        if (msg == '确认') {
-            let flag = true
-            try {
-                await credentials.deleteLocalSave()
-            } catch (/**@type {any} */err) {
-                sendMessage(e, sessionMessages.clean.failed(err), { at: true })
-                flag = false
-            }
-            try {
-                getNotes.delNotesData(e.user_id)
-            } catch (/**@type {any} */err) {
-                sendMessage(e, sessionMessages.clean.failed(err), { at: true })
-                flag = false
-            }
-            if (flag) {
-                sendMessage(e, sessionMessages.clean.success, { at: true })
-            }
-        } else {
-            sendMessage(e, sessionMessages.unbind.cancelled, { at: true })
-        }
+        const e = this.e
         this.finish('doClean', false)
+        if (e.msg.trim() !== '确认') {
+            await sendMessage(e, sessionMessages.unbind.cancelled, { at: true })
+            return true
+        }
+        await UserCredentials.fromEvent(e).deleteLocalSave()
+        getNotes.delNotesData(e.user_id)
+        await sendMessage(e, sessionMessages.clean.success, { at: true })
+        return true
     }
 
     /**
@@ -406,19 +307,12 @@ export class phisstk extends phiPluginBase {
      */
     async getSstk(e) {
         const credentialManager = UserCredentials.fromEvent(e)
-        if (e.isGroup) {
-            sendMessage(e, sessionMessages.getSstk.privateOnly, { at: true })
-            return false
-        }
 
         let { save } = await send.getsave_result(e) || {}
-        if (!save) {
-            sendMessage(e, sessionMessages.getSstk.notBound, { at: true })
-            return true
-        }
+        if (!save) return true
 
         const credentials = await credentialManager.getLocalCredentials()
-        sendMessage(e, sessionMessages.getSstk.tokenInfo({
+        await sendMessage(e, sessionMessages.getSstk.tokenInfo({
             playerId: fCompute.convertRichText(save.saveInfo.PlayerId, true),
             sessionToken: credentials.sessionToken,
             objectId: save.saveInfo.objectId,
@@ -662,9 +556,9 @@ async function build(e, updateData, history, buildKind, { simpleReply = false } 
     const image = await picmodle.update(e, data);
     const playerId = fCompute.convertRichText(now.saveInfo.PlayerId, true);
     if (buildKind === 'bind') {
-        sendMessage(e, sessionMessages.bind.bindSuccess(image, playerId), { at: true })
+        await sendMessage(e, sessionMessages.bind.bindSuccess(image, playerId), { at: true })
     } else if (buildKind === 'update') {
-        sendMessage(e, sessionMessages.update.updateSuccess(image, playerId), { at: true })
+        await sendMessage(e, sessionMessages.update.updateSuccess(image, playerId), { at: true })
     }
 
     return false
