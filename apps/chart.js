@@ -9,7 +9,7 @@ import logger from '../components/Logger.js';
 import { UserCredentials } from '../model/user/userCredentials.js';
 import { canUseApi, getApiAccessState } from '../model/user/apiPermission.js'
 import platform from '../components/platform/index.js'
-import { sendMessage } from '../model/render/message.js'
+import { sendMessage, sendPrompt } from '../model/render/message.js'
 import { chartMessages, chartWords } from '../model/render/messages.js'
 import { originalIllPath } from '../model/filesystem/path.js'
 
@@ -448,8 +448,8 @@ export class phihelp extends phiPluginBase {
     if (!categorySelection) {
       await this.getMicInfoFromMsg(e, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken, tagTree }, async (e, id, optObj) => {
         const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
+        await sendPrompt(e, chartMessages.settag.categoryMenu(tagTree), { at: true, quote: true })
         setSetTagState(sessionKey(e), { id, rank: optObj.rank, sessionToken, tagTree }, timeout)
-        await sendMessage(e, chartMessages.settag.categoryMenu(tagTree), { at: true, quote: true })
         setContext(this, 'settagCategory', false, timeout, chartWords.settag.timeout)
       })
       return true;
@@ -461,8 +461,8 @@ export class phihelp extends phiPluginBase {
       const cleanEvent = platform.cloneEvent(e, { msg: removeSelectedTagTokens(e.msg, categorySelection, []) })
       await this.getMicInfoFromMsg(cleanEvent, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken }, async (e, id, optObj) => {
         const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
+        await sendPrompt(e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
         setSetTagState(sessionKey(e), { id, rank: optObj.rank, sessionToken, category: categorySelection.category }, timeout)
-        await sendMessage(e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
         setContext(this, 'settagChild', false, timeout, chartWords.settag.timeout)
       })
       return true;
@@ -487,7 +487,7 @@ export class phihelp extends phiPluginBase {
     if (this.e.msg.trim() === '取消') {
       clearSetTagState(userId)
       finishContext(this, 'settagCategory', false)
-      await sendMessage(this.e, { text: '已取消设置标签。' }, { at: true })
+      await sendMessage(this.e, chartMessages.cancelTag, { at: true })
       return true
     }
     if (!state) {
@@ -501,8 +501,8 @@ export class phihelp extends phiPluginBase {
       return false
     }
 
+    await sendPrompt(this.e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
     state.category = categorySelection.category
-    await sendMessage(this.e, chartMessages.settag.childMenu(categorySelection.category), { at: true, quote: true })
     finishContext(this, 'settagCategory', false)
     const timeout = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
     setSetTagState(userId, state, timeout)
@@ -520,7 +520,7 @@ export class phihelp extends phiPluginBase {
     if (this.e.msg.trim() === '取消') {
       clearSetTagState(userId)
       finishContext(this, 'settagChild', false)
-      await sendMessage(this.e, { text: '已取消设置标签。' }, { at: true })
+      await sendMessage(this.e, chartMessages.cancelTag, { at: true })
       return true
     }
     if (!state?.category) {

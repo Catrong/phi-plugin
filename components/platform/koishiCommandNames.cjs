@@ -56,7 +56,7 @@ function commandSpec(key, fnc) {
 }
 
 // 可选功能清单；测试将其与 apps 的真实规则核对，避免菜单遗漏。
-const commandFunctions = {
+const commandFunctions = /** @type {const} */ ({
     "aliasProposal": [
         "propose",
         "mine",
@@ -183,7 +183,7 @@ const commandFunctions = {
         "analyze2025SaveHistory",
         "hisb30"
     ]
-}
+})
 
 const shortcutCommands = Object.entries(commandFunctions).flatMap(([key, functions]) => functions.map(fnc => ({
     id: key + '.' + fnc, key, ...commandSpec(key, fnc),
@@ -194,4 +194,4 @@ const shortcutCommands = Object.entries(commandFunctions).flatMap(([key, functio
 const defaultShortcutCommands = []
 /** @type {string[]} */
 const defaultShortcutCategories = []
-module.exports = { commandSpec, commonCommands, commandCategories, shortcutCommands, defaultShortcutCommands, defaultShortcutCategories }
+module.exports = { commandFunctions, commandSpec, commonCommands, commandCategories, shortcutCommands, defaultShortcutCommands, defaultShortcutCategories }

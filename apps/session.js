@@ -18,7 +18,7 @@ import picmodle from '../model/render/picmodle.js'
 import { canUseApi } from '../model/user/apiPermission.js'
 import platform, { redis } from '../components/platform/index.js'
 import { UserCredentials } from '../model/user/userCredentials.js'
-import { sendMessage } from '../model/render/message.js'
+import { dispatchMessage, sendMessage, sendPrompt } from '../model/render/message.js'
 import { sessionMessages } from '../model/render/messages.js'
 
 /**@import {botEvent} from '../components/baseClass.js' */
@@ -132,10 +132,12 @@ export class phisstk extends phiPluginBase {
             let request = await getQRcode.getRequest(isGlobal);
             let qrCodeMsg;
             if (Config.getUserCfg('config', 'TapTapLoginQRcode')) {
-                qrCodeMsg = await sendMessage(e, sessionMessages.bind.qrcodeImageHint(await getQRcode.getQRcode(request.data.qrcode_url), request.data.expires_in), { at: true, recallMsg: 60 });
+                qrCodeMsg = await dispatchMessage(e, sessionMessages.bind.qrcodeImageHint(await getQRcode.getQRcode(request.data.qrcode_url), request.data.expires_in), { at: true, recallMsg: 60 });
             } else {
-                qrCodeMsg = await sendMessage(e, sessionMessages.bind.qrcodeLinkOnly(request.data.qrcode_url), { at: true, recallMsg: 60 });
+                qrCodeMsg = await dispatchMessage(e, sessionMessages.bind.qrcodeLinkOnly(request.data.qrcode_url), { at: true, recallMsg: 60 });
             }
+            if (qrCodeMsg.status === 'failed' || qrCodeMsg.status === 'partial') throw qrCodeMsg.error
+            if (qrCodeMsg.status === 'skipped') throw new Error('登录二维码未发送')
             let t1 = new Date().getTime();
             /**@type {any} */
             let result;
@@ -156,7 +158,7 @@ export class phisstk extends phiPluginBase {
                 if (!result.success) {
                     if (result.data.error == "authorization_waiting" && !flag) {
                         if (!simpleReply) await sendMessage(e, sessionMessages.bind.qrcodeScanned, { at: true, recallMsg: 10 });
-                        platform.recall(e, qrCodeMsg)
+                        if (!await platform.recall(e, qrCodeMsg.receipt)) logger.warn('[phi-plugin] 登录二维码未撤回')
                         flag = true;
                     }
                 } else {
@@ -252,9 +254,8 @@ export class phisstk extends phiPluginBase {
             return false
         }
 
+        await sendPrompt(e, sessionMessages.unbind.confirm, { at: true })
         this.setContext('doUnbind', false, 30, sessionMessages.unbind.timeout.text)
-
-        await sendMessage(e, sessionMessages.unbind.confirm, { at: true })
 
         return true
     }
@@ -280,9 +281,8 @@ export class phisstk extends phiPluginBase {
      * @returns
      */
     async clean(e) {
+        await sendPrompt(e, sessionMessages.clean.confirm, { at: true })
         this.setContext('doClean', false, 30, sessionMessages.clean.timeout.text)
-
-        await sendMessage(e, sessionMessages.clean.confirm, { at: true })
 
         return true
     }

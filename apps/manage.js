@@ -12,7 +12,7 @@ import { redisPath } from '../model/game/constNum.js';
 import phiPluginBase from '../components/baseClass.js';
 import { sessionKey } from '../components/command/context.js'
 import { redis } from '../components/platform/index.js';
-import { sendMessage } from '../model/render/message.js';
+import { sendMessage, sendPrompt } from '../model/render/message.js';
 import { manageMessages } from '../model/render/messages.js';
 
 /**@import {botEvent} from '../components/baseClass.js' */
@@ -111,7 +111,7 @@ export class phiset extends phiPluginBase {
     async restore(e) {
         const files = fs.readdirSync(backupPath)
         const list = files.map((name, index) => '[' + index + ']' + name).join('\n')
-        await sendMessage(e, manageMessages.restore.chooseList(list), { at: true })
+        await sendPrompt(e, manageMessages.restore.chooseList(list), { at: true })
         const key = sessionKey(e)
         this.setContext('doRestore', false, confirmationSeconds, manageMessages.restore.timeout.text)
         backupChoices.set(key, files)
@@ -130,7 +130,7 @@ export class phiset extends phiPluginBase {
         this.finish('doRestore', false)
         const input = e.msg.trim()
         if (input === '取消') {
-            await sendMessage(e, { text: '已取消恢复备份。' }, { at: true })
+            await sendMessage(e, manageMessages.cancelRestore, { at: true })
             return true
         }
         const name = /^\d+$/.test(input) && files[Number(input)]

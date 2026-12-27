@@ -13,7 +13,7 @@ import getPic from '../../model/render/getPic.js'
 import fCompute from '../../model/game/fCompute.js'
 import picmodle from '../../model/render/picmodle.js'
 import logger from '../../components/Logger.js'
-import { getShortcutMode, sendMessage } from '../../model/render/message.js'
+import { getShortcutMode, dispatchMessage, sendMessage } from '../../model/render/message.js'
 import { guessLetterMessages, guessLetterWords } from '../../model/render/messages.js'
 import { isOfficialBot } from '../../model/game/markdown.js'
 import {
@@ -820,16 +820,9 @@ async function tryToSendMd(e, fnc) {
         return;
     }
 
-    let sent
-    try {
-        sent = /** @type {{error?: unknown[]}|undefined} */ (await sendMessage(e, guessLetterMessages.puzzle.markdown(fnc(true))))
-    } catch (error) {
-        logger.warn(`[phi-plugin][letter]Markdown发送失败，改用普通消息`, error)
-        await sendMessage(e, guessLetterMessages.puzzle.plain(fnc(false)))
-        return
-    }
-
-    if (sent?.error?.length) {
+    const sent = await dispatchMessage(e, guessLetterMessages.puzzle.markdown(fnc(true)))
+    if (sent.status === 'failed' || sent.status === 'skipped') {
+        if (sent.status === 'failed') logger.warn('[phi-plugin][letter]Markdown发送失败，改用普通消息', sent.error)
         await sendMessage(e, guessLetterMessages.puzzle.plain(fnc(false)))
     }
 }

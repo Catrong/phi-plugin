@@ -3,6 +3,7 @@
  * 常用功能直接注册在命令头下，其余按业务分类分组。
  * 指令只注册到 Koishi：斜线指令快照由 Commander 生成，上传交由平台适配器统一管理。
  */
+import { literalCommandHead } from './commandHead.js'
 import { commandUsage } from '../command/help.js'
 import { commandSnapshot, requestCommandSync, validateDiscordCommands, validateDiscordName } from './koishiCommandSync.js'
 import { commandSpec, commonCommands, commandCategories } from './koishiCommandNames.js'
@@ -21,9 +22,7 @@ function isCommand(regexp) {
 
 /** 正则命令头继续用于匹配；有限字面量分支取第一个作为管理分组。 @param {string} head */
 export function commandRoot(head) {
-    if (head === '') return ''
-    const literal = head.replace(/^\((?:\?:)?(.*)\)$/, '$1').split('|')[0]
-    return /^[\p{L}\p{N}_-]+$/u.test(literal) ? literal.toLowerCase().replace(/_/g, '-') : 'phi-plugin'
+    return literalCommandHead(head)?.toLowerCase().replace(/_/g, '-') ?? 'phi-plugin'
 }
 
 /**

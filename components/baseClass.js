@@ -1,10 +1,10 @@
 import { commands, deliverReply, sessionKey } from './command/context.js'
-import { executeCommand } from './command/executeCommand.js'
+import { executeCommand, replyTo } from './command/executeCommand.js'
 import Config from './Config.js'
 import getInfo from '../model/game/getInfo.js';
 import logger from './Logger.js';
 import platform from './platform/index.js';
-import { sendMessage } from '../model/render/message.js'
+import { sendMessage, sendPrompt } from '../model/render/message.js'
 import { baseClassMessages } from '../model/render/messages.js'
 
 
@@ -132,6 +132,13 @@ export default class phiPluginBase extends HostPlugin {
   }
 
   /** @param {string} name @param {botEvent} event */
+  commandContext(name, event) {
+    const current = commands.getStore()
+    const reply = current?.owner === this && current.event === event ? current.reply : replyTo(event)
+    return { event, args: this.commandArgs(name, event), reply }
+  }
+
+  /** @param {string} name @param {botEvent} event */
   commandArgs(name, event) {
     const groups = this.matchCommand(name, event)?.groups
     if (!groups) throw new Error('指令不符合已注册的参数格式')
@@ -223,7 +230,7 @@ export default class phiPluginBase extends HostPlugin {
       await callback(e, idList[0], options);
       return;
     }
-    await sendMessage(e, baseClassMessages.choseMutiNick.list(getInfo.mutiNick(idList)), { at: true });
+    await sendPrompt(e, baseClassMessages.choseMutiNick.list(getInfo.mutiNick(idList)), { at: true });
     const userId = sessionKey(e)
     const timeoutSeconds = Number(Config.getUserCfg('config', 'mutiNickWaitTimeOut')) || 0
     clearMutiNickState(userId)
@@ -239,7 +246,7 @@ export default class phiPluginBase extends HostPlugin {
       }, timeoutSeconds * 1000)
       state.timer?.unref?.()
     }
-    this.setContext('mutiNick', false, timeoutSeconds, '操作超时已取消，请注意@BOT进行回复呐！')
+    this.setContext('mutiNick', false, timeoutSeconds, baseClassMessages.selectionTimeout.text)
 
   }
 
@@ -253,7 +260,7 @@ export default class phiPluginBase extends HostPlugin {
     if (msg.trim() === '取消') {
       clearMutiNickState(userId)
       this.finish('mutiNick', false)
-      await sendMessage(this.e, { text: '已取消选曲。' }, { at: true })
+      await sendMessage(this.e, baseClassMessages.cancelSelection, { at: true })
       return true
     }
     const ids = state.ids

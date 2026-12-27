@@ -88,7 +88,7 @@ export class phiTheoryTable extends phiPluginBase {
         const plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            await sendMessage(e, theoryTableMessages.theoryTable.generating, { recallMsg: 5 })
+            await sendMessage(e, theoryTableMessages.theoryTable.generating)
 
         /**各难度谱面数量，满分模拟下C/FC/Phi与总数一致 */
         const stats = Level.map(lv => {

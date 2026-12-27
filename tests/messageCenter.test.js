@@ -30,7 +30,7 @@ test('Markdown 快捷指令保留完整命令且仅填入输入框，标签不�
     assert.equal(link.hash, '')
 })
 
-test('用户设置页快捷指令：每段带标题，已选项的序号换成 ✅', () => {
+test('用户设置页快捷指令：每段带标题，已选项的序号换成 已选·', () => {
     const originalGetUserCfg = Config.getUserCfg
     Config.getUserCfg = /** @type {any} */ ((_name = '', key = '') => key === 'cmdhead' ? 'p' : undefined)
     try {
@@ -49,15 +49,15 @@ test('用户设置页快捷指令：每段带标题，已选项的序号换成 �
             lines.filter(line => line && !line.startsWith('[')),
             ['主题风格', 'B30统计数据展示', 'B30均值条配色', 'API功能开关', 'B30统计分析'],
         )
-        const themeLine = lines.find(line => line.includes('[✅寒冬]'))
+        const themeLine = lines.find(line => line.includes('[已选·寒冬]'))
         assert.ok(themeLine)
         assert.ok(themeLine.includes('[[0]默认]'))
         assert.ok(!themeLine.includes('[[1]寒冬]'))
         assert.ok(themeLine.includes('command=%2Fp%20myset%20theme%201'))
-        assert.equal((markdown.match(/✅/g) || []).length, 5)
+        assert.equal((markdown.match(/已选·/g) || []).length, 5)
 
         const unselected = buildQuickCommandSectionsMarkdown(menus.userSettingSections({ theme: 'milthm' }))
-        assert.ok(!unselected.includes('✅'))
+        assert.ok(!unselected.includes('已选·'))
         assert.ok(unselected.startsWith('主题风格\n'))
     } finally {
         Config.getUserCfg = originalGetUserCfg
@@ -190,13 +190,11 @@ test('扫码绑定以图片元素发送 PNG 二维码，并保留提示和撤回
     assert.deepEqual(png.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
     const reply = t.mock.method(send, 'send_with_At', async () => true)
     const message = sessionMessages.bind.qrcodeImageHint(png, 120)
-    assert.equal(Buffer.isBuffer(message.image), false)
-    assert.equal(message.image.type, 'image')
-    assert.deepEqual(message.image, platform.segment.image(png))
+    assert.equal(message.image, png)
     await sendMessage({ user_id: 'qrcode-test' }, message, { at: true, recallMsg: 60 })
     assert.equal(reply.mock.callCount(), 1)
     const [, payload, quote, data] = reply.mock.calls[0].arguments
-    assert.deepEqual(payload, [message.image, '\n' + message.text])
+    assert.deepEqual(payload, [platform.segment.image(png), '\n' + message.text])
     assert.match(message.text, /二维码剩余时间:120/)
     assert.equal(quote, false)
     assert.deepEqual(data, { recallMsg: 60 })
@@ -346,6 +344,8 @@ test('快捷操作模式为 markdown 时把 button 列表渲染为指令行而�
 
 test('快捷操作模式为 button 时发送按钮行而不是 Markdown 表格', async () => {
     const originalGetUserCfg = Config.getUserCfg
+    const originalHasButtonSegment = platform.hasButtonSegment
+    platform.hasButtonSegment = () => true
     const originalReply = send.reply
     const originalWithAt = send.send_with_At
     /** @type {any[]} */ const replies = []
@@ -366,6 +366,7 @@ test('快捷操作模式为 button 时发送按钮行而不是 Markdown 表格',
         assert.equal(first?.send, false)
         assert.equal(replies[0].data?.keyboard, undefined)
     } finally {
+        platform.hasButtonSegment = originalHasButtonSegment
         Config.getUserCfg = originalGetUserCfg
         send.reply = originalReply
         send.send_with_At = originalWithAt

@@ -41,6 +41,25 @@
 
 在 `components/platform/koishiCommandNames.cjs` 登记公开名称、入口文本和分类。菜单和聊天注册共用公开名称。帮助条目用 `command` 绑定“应用文件名.处理函数名”。例如 `b19.lmtAcc` 的主命令来自菜单定义，参数说明来自 `resources/info/help.json` 的 `eg`。保留原始标题和示例供独立渲染工具读取。多别名示例、反馈链接等手写条目可不绑定。
 
+## 消息与交互
+
+按业务在 `model/message/` 维护文案。`Words` 只放拼接片段，`Messages` 提供静态消息或同步构造函数，`menus.js` 管理快捷操作。图片渲染、查询用户资料等异步工作放在调用方或 `model/render/`。原来的 `model/render/messages.js` 继续导出各领域消息及猜 RKS 的渲染入口。
+
+有命名参数的指令可以通过 `this.commandContext(name, e)` 取得事件、正则匹配参数和绑定当前事件的 `reply`，参考 `apps/b19.js` 的 `lmtAcc`。并发指令各自保存回复上下文。需要判断发送结果时使用 `ctx.reply(parts, options)` 或 `dispatchMessage(e, parts, options)`。
+
+| 状态 | 调用方处理 |
+| --- | --- |
+| `sent` | 读取 `ids` 或传递原始 `receipt` 给平台撤回接口 |
+| `partial` | 部分已送达，检查 `failedParts` 和 `error`，避免整条重发。平台同时返回编号和错误但未指明失败部分时，`failedParts` 为空 |
+| `skipped` | `disabled` 表示已关闭，`unsupported` 表示当前平台或会话不支持 |
+| `failed` | 检查 `error`，终止依赖发送成功的操作 |
+
+原 `sendMessage` 仍返回平台回执，平台抛出的异常会继续抛出。交互入口先等待 `sendPrompt` 成功，再保存选项、启动计时和调用 `setContext`。禁止记录含凭据的消息正文或整份平台回执。
+
+消息内容用 `image`、`text`、`markdown`、`actions` 表达。旧字段 `button` 与 `actions` 只能选一个。`commandAction('session.bind', '扫码绑定', 'qrcode')` 会从指令表获取入口并拼接参数。别名在 `components/platform/commandAction.js` 按指令登记。指令头可留空，简单正则分支取第一个可直接输入的名称。
+
+平台限制优先于调用参数，调用参数覆盖消息的 `options`，最后使用全局配置。`layout` 可选自动、合并或分条，分别写作 `auto`、`merged`、`separate`。不支持按钮时尝试 Markdown，不支持快捷操作且缺少正文时可使用 `fallback.text`。主动关闭快捷操作时只发普通正文和图片。
+
 ## 合并前检查
 
 - 核对命令头、别名、菜单、用法和实际处理函数，确认普通聊天可以继续传递。

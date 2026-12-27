@@ -1,13 +1,14 @@
-import { Config, logger } from '../../components/index.js'
+import { logger } from '../../components/index.js'
 import {
     buildQuickCommandMarkdown,
     buildQuickCommandSectionsMarkdown,
     mdCmd,
     escapeMarkdownText,
     isOfficialBot,
-    sendMessage,
+    dispatchMessage,
 } from '../render/message.js'
-import { menus } from '../render/messages.js'
+import { actionCommand } from '../../components/platform/commandAction.js'
+import { commandAction, messageHead } from '../message/action.js'
 
 export {
     buildQuickCommandMarkdown,
@@ -30,8 +31,8 @@ export async function sendQuickCommands(e, buttons) {
     const markdown = buildQuickCommandMarkdown(buttons)
     if (!markdown) return
     try {
-        const sent = /** @type {{error?: unknown[]}|undefined} */ (await sendMessage(e, { markdown, button: buttons }))
-        if (sent?.error?.length) logger.warn('[phi-plugin] 快捷操作 Markdown 发送失败')
+        const sent = await dispatchMessage(e, { markdown, button: buttons })
+        if (sent.status === 'failed' || sent.status === 'partial') logger.warn('[phi-plugin] 快捷操作 Markdown 发送失败', sent.error)
     } catch (error) {
         logger.warn('[phi-plugin] 快捷操作 Markdown 发送失败', error)
     }
@@ -45,11 +46,11 @@ export async function sendQuickCommands(e, buttons) {
  */
 export function buildMarketQuickMarkdown(themes, pagination = {}) {
     if (!themes.length) return ''
-    const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
+    const commandHead = messageHead()
     const rows = themes.map(theme => [
         escapeMarkdownText(theme.name),
-        mdCmd(`/${commandHead} market detail ${theme.slug}`, '查看详情'),
-        mdCmd(`/${commandHead} market ${theme.slug}`, '使用主题'),
+        mdCmd(commandAction('market.market', '查看详情', 'detail ' + theme.slug).command, '查看详情'),
+        mdCmd(commandAction('market.market', '使用主题', theme.slug).command, '使用主题'),
     ])
     const table = [
         '| 名称 | 查看详情 | 使用主题 |',
@@ -61,7 +62,7 @@ export function buildMarketQuickMarkdown(themes, pagination = {}) {
     const navigation = pageCount > 1 ? [
         '',
         '***',
-        `| ${page > 1 ? mdCmd(`/${commandHead}pr`, '上一页') : '已是首页'} | ${page} / ${pageCount} 页 | ${page < pageCount ? mdCmd(`/${commandHead}nx`, '下一页') : '已是末页'} |`,
+        `| ${page > 1 ? mdCmd(`/${commandHead}${actionCommand('market.marketPage', '', 'pr').text}`, '上一页') : '已是首页'} | ${page} / ${pageCount} 页 | ${page < pageCount ? mdCmd(`/${commandHead}${actionCommand('market.marketPage').text}`, '下一页') : '已是末页'} |`,
         '| :---: | :---: | :---: |',
     ] : []
     return [...table, ...navigation].join('\n')
@@ -86,8 +87,8 @@ export async function sendMarketQuickCommands(e, themes, pagination = {}) {
     const markdown = buildMarketQuickMarkdown(themes, pagination)
     if (!markdown) return
     try {
-        const sent = /** @type {{error?: unknown[]}|undefined} */ (await sendMessage(e, { markdown }, { requireOfficialBot: false }))
-        if (sent?.error?.length) logger.warn('[phi-plugin][主题市场] Markdown 发送失败')
+        const sent = await dispatchMessage(e, { markdown }, { requireOfficialBot: false })
+        if (sent.status === 'failed' || sent.status === 'partial') logger.warn('[phi-plugin][主题市场] Markdown 发送失败', sent.error)
     } catch (error) {
         logger.warn('[phi-plugin][主题市场] Markdown 发送失败', error)
     }

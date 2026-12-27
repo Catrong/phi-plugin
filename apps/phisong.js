@@ -20,7 +20,7 @@ import { buildSearchTable, searchSongs } from '../model/game/songSearch.js'
 import { canUseApi } from '../model/user/apiPermission.js'
 import TapInfo from "../model/integrations/getInfoFromTap.js"
 import { sendMessage } from '../model/render/message.js'
-import { phisongMessages } from '../model/render/messages.js'
+import { phisongMessages, phisongWords } from '../model/render/messages.js'
 import { getTableDifficulty } from '../model/game/tableDifficulty.js'
 
 /**@import {botEvent} from '../components/baseClass.js' */
@@ -1145,7 +1145,7 @@ async function songInfo(page, addComment, id, e) {
         data = {
             ...infoData,
             comment: {
-                command: `当前共有${commentData.length}条评论，第${Math.min(page, maxPage)}页，共${maxPage}页，发送/${Config.getUserCfg('config', 'cmdhead')} cmt <曲名> <定级?>(换行)<内容> 进行评论，-p <页码> 选择页数`,
+                command: phisongWords.commentGuide(commentData.length, page, maxPage),
                 // @ts-ignore
                 list: commentData.slice((commentsAPage * (page - 1)), commentsAPage * page - 1)
             }

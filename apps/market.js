@@ -14,8 +14,8 @@ import {
     getLocalThemeDetail,
     isThemeSlug,
 } from '../model/theme/catalog.js'
-import { sendMessage, butCmd } from '../model/render/message.js'
-import { marketMessages } from '../model/render/messages.js'
+import { messageHead, sendMessage } from '../model/render/message.js'
+import { marketMessages, menus } from '../model/render/messages.js'
 import { marketQuickMarkdownPart } from '../model/game/markdown.js'
 import { isApiConnectionError } from '../model/api/phiApiErrors.js'
 import { getThemeInstallRequesterId } from '../model/theme/installGuard.js'
@@ -73,7 +73,7 @@ export class phiMarket extends phiPluginBase {
 
     /** @param {botEvent} e @param {string} query @param {number} page @param {boolean} [forceLocal] */
     async renderMarketCatalog(e, query, page, forceLocal = false) {
-        const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
+        const commandHead = messageHead()
         let catalog
         if (!forceLocal && isApiCapabilityEnabled('customTheme')) {
             try {
@@ -97,7 +97,7 @@ export class phiMarket extends phiPluginBase {
 
     /** @param {botEvent} e */
     async marketPage(e) {
-        const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
+        const commandHead = messageHead()
         const action = e.msg.replace(new RegExp(`^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)`, 'i'), '').trim().toLowerCase()
         const state = getMarketPageState(e)
         if (!state) {
@@ -121,7 +121,7 @@ export class phiMarket extends phiPluginBase {
 
     /** @param {botEvent} e */
     async market(e) {
-        const commandHead = `${Config.getUserCfg('config', 'cmdhead')}`
+        const commandHead = messageHead()
         const raw = e.msg.replace(
             new RegExp(`^[#/](${Config.getUserCfg('config', 'cmdhead')})(\\s*)market(\\s*)`, 'i'),
             '',
@@ -178,11 +178,7 @@ export class phiMarket extends phiPluginBase {
                         detail,
                         commandHead,
                     }),
-                    button: [[
-                        butCmd(`market ${themeId}`, '使用主题'),
-                        butCmd(`market detail ${themeId}`, '查看详情'),
-                        butCmd(`market`, '返回列表'),
-                    ]],
+                    button: menus.marketDetail(themeId),
                 }, { at: true })
             } catch (/** @type {any} */ error) {
                 logger.warn(`[phi-plugin][主题市场] 详情加载失败 ${themeId}：${error?.code || 'unknown'}`)

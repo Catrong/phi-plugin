@@ -706,7 +706,7 @@ test('market page sends one safe Markdown action row for each displayed theme', 
         await sendMarketQuickCommands(/** @type {any} */({}), /** @type {any} */(themes))
         assert.equal(replies.length, 1)
         assert.equal(replies[0]?.type, 'markdown')
-        assert.ok((replies[0]?.content || '').includes('command=%2Fcustom%20market%20ocean-salt&enter=false&reply=false'))
+        assert.ok((replies[0]?.content ?? replies[0]?.text ?? '').includes('command=%2Fcustom%20market%20ocean-salt&enter=false&reply=false'))
     } finally {
         Config.getUserCfg = originalGetUserCfg
         send.reply = originalReply

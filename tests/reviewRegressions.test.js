@@ -165,13 +165,13 @@ test('新曲速递保留在线版本和更新说明，网络失败时保留本�
     const command = new phisong()
     await command.newSong(event())
     const payload = replies.mock.calls[0].arguments[1]
-    assert.deepEqual(payload, ['new-song-image', '最新版本：3.0.0\n更新信息：\n新曲\n修复\n信息文件版本：' + (await import('../components/Version.js')).default.phigros])
+    assert.deepEqual(payload, ['new-song-image', '\n最新版本：3.0.0\n更新信息：\n新曲\n修复\n信息文件版本：' + (await import('../components/Version.js')).default.phigros])
     tap.mock.mockImplementation(async () => { throw new Error('网络失败') })
     await command.newSong(event())
     const fallback = replies.mock.calls[1].arguments[1]
     assert.ok(Array.isArray(fallback))
     assert.equal(fallback[0], 'new-song-image')
-    assert.match(fallback[1], /^信息文件版本：/)
+    assert.match(fallback[1], /^\n信息文件版本：/)
 })
 
 test('解绑、清理数据和恢复备份向宿主提供字符串超时提示', async t => {

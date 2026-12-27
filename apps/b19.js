@@ -107,7 +107,7 @@ export class phib19 extends phiPluginBase {
     /** @param {botEvent} e */
     async analysis(e) {
         if (!isApiCapabilityConfigured('scoreStatistics')) {
-            await sendMessage(e, { text: '谱面分析需要启用成绩统计 API。' }, { at: true })
+            await sendMessage(e, b19Messages.analysisApiRequired, { at: true })
             return true
         }
         const { save } = await send.getsave_result(e) || {}
@@ -134,7 +134,7 @@ export class phib19 extends phiPluginBase {
             await sendMessage(e, { image }, { at: true })
         } catch (error) {
             logger.error('[phi-plugin][analysis]', error)
-            await sendMessage(e, { text: `谱面分析暂时不可用，请稍后重试。` }, { at: true })
+            await sendMessage(e, b19Messages.analysisUnavailable, { at: true })
         }
         return true
     }
@@ -148,7 +148,7 @@ export class phib19 extends phiPluginBase {
         const { args, count } = this.commandArgs('b19', e)
         const target = parseTarget(args)
         if (!target) {
-            await sendMessage(e, { text: '请使用 -id 加一个数字用户 ID。' }, { at: true })
+            await sendMessage(e, b19Messages.invalidUserId, { at: true })
             return true
         }
         const nnum = Math.min(Math.max(Number(count ?? 33), 33), Config.getUserCfg('config', 'B19MaxNum'))
@@ -157,7 +157,7 @@ export class phib19 extends phiPluginBase {
             const result = await publicSave(e, target.id)
             if (!result.ok) {
                 const reply = result.reason === 'API_DENIED'
-                    ? { text: '查询其他用户需要启用在线成绩 API 并允许使用。' }
+                    ? b19Messages.remoteApiRequired
                     : b19Messages.b19.otherSaveFailed(target.id)
                 await sendMessage(e, reply, { at: true })
                 return true
@@ -182,7 +182,7 @@ export class phib19 extends phiPluginBase {
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild')) {
-            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating)
         }
 
 
@@ -200,7 +200,7 @@ export class phib19 extends phiPluginBase {
                     tagAnalysis = await analyzeChartTags(save.getPool())
                 } catch (error) {
                     logger.warn('[phi-plugin] B30 标签分析失败', error)
-                    await sendMessage(e, { text: `谱面分析暂时不可用，请稍后重试。` }, { at: true })
+                    await sendMessage(e, b19Messages.analysisUnavailable, { at: true })
                 }
             }
             b30Analysis = {
@@ -301,7 +301,7 @@ export class phib19 extends phiPluginBase {
 
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating)
 
         const { scores, spInfo } = await filteredScores(save, nnum, mode)
         const reply = await limitedScoreView(e, save, scores, { nnum, theme: plugin_data.theme, spInfo, bksong })
@@ -403,26 +403,31 @@ export class phib19 extends phiPluginBase {
      * @returns 
      */
     async lmtAcc(e) {
-        const { args } = this.commandArgs('lmtAcc', e)
+        const ctx = this.commandContext('lmtAcc', e)
+        const { args } = ctx.args
         const acc = parseAccuracy(args)
         if (acc === null) {
-            await sendMessage(e, b19Messages.lmtAcc.invalidAcc(args.trim()), { at: true })
+            const result = await ctx.reply(b19Messages.lmtAcc.invalidAcc(args.trim()), { at: true })
+            if (result.status === 'failed') throw result.error
             return true
         }
         const { save } = await send.getsave_result(e) || {}
         if (!save) return true
-        let plugin_data = await getNotes.getNotesData(e.user_id)
+        const plugin_data = await getNotes.getNotesData(e.user_id)
 
-
-        if (!Config.getUserCfg('config', 'isGuild'))
-            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+        if (!Config.getUserCfg('config', 'isGuild')) {
+            const progress = await ctx.reply(b19Messages.generating)
+            if (progress.status === 'failed') throw progress.error
+        }
 
         const { scores, nnum } = await limitedScores(save, acc)
         const reply = await limitedScoreView(e, save, scores, {
             nnum, theme: plugin_data.theme, spInfo: ['ACC is limited to ' + acc + '%'],
         })
-        await sendMessage(e, reply, { at: true })
-
+        const result = await ctx.reply(reply, { at: true })
+        if (result.status === 'failed') throw result.error
+        if (result.status === 'partial') logger.warn('[phi-plugin] 成绩消息部分未送达', result.failedParts)
+        return true
     }
 
     /**
@@ -469,7 +474,7 @@ export class phib19 extends phiPluginBase {
         let plugin_data = await getNotes.getNotesData(e.user_id)
 
         if (!Config.getUserCfg('config', 'isGuild'))
-            await sendMessage(e, b19Messages.generating, { recallMsg: 5 })
+            await sendMessage(e, b19Messages.generating)
 
         let stats = await save.getStats()
 

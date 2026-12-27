@@ -12,7 +12,7 @@ import { drawPair } from '../../model/game/grks/drawPair.js'
 import { normalizeSlotName, resolveStatsKind } from '../../model/game/grks/hints.js'
 import { isCorrect, parseGuess, scoreForHintCount, formatScoreValue } from '../../model/game/grks/score.js'
 import { grksClass } from './grks.js'
-import { sendMessage } from '../../model/render/message.js'
+import { dispatchMessage, sendMessage } from '../../model/render/message.js'
 
 /** @import {botEvent} from '../../components/baseClass.js' */
 /** @import {grksSoloClass} from './solo.js' */
@@ -295,7 +295,7 @@ export class grksMatchClass {
             expired.push(entry)
         }
         this.stopIdleScanner()
-        const results = await Promise.allSettled(expired.map(entry => sendMessage(
+        const results = await Promise.allSettled(expired.map(entry => dispatchMessage(
             entry.event, grksMatchMessages.join.timedOut(GRKS_MATCH_QUEUE_RULES.timeout), { at: true },
         )))
         for (const result of results) {
@@ -304,9 +304,8 @@ export class grksMatchClass {
                 continue
             }
             const value = result.value
-            if (value === false || (value && typeof value === 'object' && 'error' in value
-                && Array.isArray(value.error) && value.error.length)) {
-                logger.error('[phi-plugin][grks] 匹配超时通知失败', value)
+            if (value.status !== 'sent') {
+                logger.error('[phi-plugin][grks] 匹配超时通知失败', value.status === 'skipped' ? value.reason : value.error)
             }
         }
     }
@@ -439,10 +438,9 @@ export class grksMatchClass {
             const hint = player.game.history.at(-1)?.hint || ''
             const message = grksMatchMessages.hint.locked(
                 this.viewStatus(room, player, grksMatchWords.hintLocked(hint)), this.menuState(room, player))
-            const sent = await sendMessage(e, message, { at: true })
-            if (sent === false || (sent && typeof sent === 'object' && 'error' in sent
-                && Array.isArray(sent.error) && sent.error.length)) {
-                logger.error('[phi-plugin][grks] 提示锁定消息发送失败', sent)
+            const sent = await dispatchMessage(e, message, { at: true })
+            if (sent.status !== 'sent') {
+                logger.error('[phi-plugin][grks] 提示锁定消息发送失败', sent.status === 'skipped' ? sent.reason : sent.error)
             }
         } catch (error) {
             logger.warn('[phi-plugin][grks] 提示锁定消息发送失败')
@@ -722,10 +720,9 @@ export class grksMatchClass {
                 continue
             }
             const value = result.value
-            if (value === false || (value && typeof value === 'object' && 'error' in value
-                && Array.isArray(value.error) && value.error.length)) {
+            if (value.status !== 'sent') {
                 failed = true
-                logger.error('[phi-plugin][grks] 阶段消息发送失败', value)
+                logger.error('[phi-plugin][grks] 阶段消息发送失败', value.status === 'skipped' ? value.reason : value.error)
             }
         }
         if (failed) {
@@ -762,7 +759,7 @@ export class grksMatchClass {
             giver: room.stage === 'hint' && !revealAll,
             matchPanels: { question, hint },
         }, this.viewStatus(room, player), this.menuState(room, player))
-        return await sendMessage(event, message, { at: true })
+        return dispatchMessage(event, message, { at: true })
     }
 
     /**

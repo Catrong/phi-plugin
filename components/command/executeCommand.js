@@ -1,8 +1,13 @@
 import { commands } from './context.js'
 import getBanGroup from '../../model/user/getBanGroup.js'
-import { banGroupMessages } from '../../model/render/messages.js'
-import { sendMessage } from '../../model/render/message.js'
+import { banGroupMessages, commonMessages } from '../../model/render/messages.js'
+import { dispatchMessage, sendMessage } from '../../model/render/message.js'
 import logger from '../Logger.js'
+
+/** @param {botEvent} event @returns {import('./context.js').Reply} */
+export function replyTo(event) {
+    return (message, options) => dispatchMessage(event, message, options)
+}
 
 /** @type {Set<string>} */
 const writing = new Set()
@@ -26,11 +31,11 @@ export async function denyAccess(e, feature, denied) {
  * @returns {Promise<'handled' | 'unmatched' | 'pending'>}
  */
 export async function executeCommand(owner, event, rule, invoke) {
-    const state = { owner, event, replied: false, pending: false, deliveryFailed: false }
+    const state = { owner, event, reply: replyTo(event), replied: false, pending: false, deliveryFailed: false }
     return commands.run(state, async () => {
         try {
             if (rule.masterOnly && !event.isMaster) {
-                const message = rule.masterOnly === true ? { text: '仅机器人管理员可以使用此指令。' } : rule.masterOnly
+                const message = rule.masterOnly === true ? commonMessages.masterOnly : rule.masterOnly
                 await sendMessage(event, message, { at: true })
                 return 'handled'
             }
@@ -41,7 +46,7 @@ export async function executeCommand(owner, event, rule, invoke) {
             if (rule.access && await denyAccess(event, rule.access.feature, rule.access.denied)) return 'handled'
             const key = String(event.user_id)
             if (rule.writesUserData && writing.has(key)) {
-                await sendMessage(event, { text: '上一条数据修改指令仍在执行，请稍后再试。' }, { at: true })
+                await sendMessage(event, commonMessages.busy, { at: true })
                 return 'handled'
             }
             if (rule.writesUserData) writing.add(key)
@@ -56,7 +61,7 @@ export async function executeCommand(owner, event, rule, invoke) {
         } catch (error) {
             logCommandError(rule.fnc, error)
             if (state.deliveryFailed) throw error
-            await sendMessage(event, { text: '指令执行失败，请联系管理员查看日志。' }, { at: true })
+            await sendMessage(event, commonMessages.failed, { at: true })
             return 'handled'
         }
     })

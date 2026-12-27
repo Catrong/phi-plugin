@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { phisong } from '../apps/phisong.js'
+import platform from '../components/platform/index.js'
 import Config from '../components/Config.js'
 import getInfo from '../model/game/getInfo.js'
 import getBanGroup from '../model/user/getBanGroup.js'
@@ -99,7 +100,10 @@ test('search 渲染通用表格：每页上限取 listScoreMaxNum，超限时提
     }
 })
 
-test('song 图鉴把谱面按钮随曲目图一起发出', async () => {
+test('song 图鉴把谱面按钮随曲目图一起发出', async t => {
+    const originalButtons = platform.hasButtonSegment
+    platform.hasButtonSegment = () => true
+    t.after(() => { platform.hasButtonSegment = originalButtons })
     const originals = {
         getBan: getBanGroup.get,
         fuzzysongsnick: getInfo.fuzzysongsnick,
@@ -120,15 +124,16 @@ test('song 图鉴把谱面按钮随曲目图一起发出', async () => {
     }))
     picmodle.common = /** @type {any} */ (async () => 'atlas-image')
     Config.getUserCfg = /** @type {any} */ ((/** @type {string} */ name, /** @type {string} */ key) => {
+        if (key === 'cmdhead') return 'p'
         if (key === 'LetterMarkdown') return 'button'
         if (key === 'allowComment') return false
         return /** @type {any} */ (originals.getUserCfg).call(Config, name, key)
     })
     send.send_with_At = /** @type {any} */ (async (/** @type {any} */ _e, /** @type {any} */ payload) => {
         sent.push(payload)
-        return undefined
+        return { message_id: 'buttons' }
     })
-    send.reply = /** @type {any} */ (async () => undefined)
+    send.reply = async () => ({ message_id: 'image' })
 
     try {
         const command = new phisong()
@@ -153,7 +158,8 @@ test('song 图鉴把谱面按钮随曲目图一起发出', async () => {
     }
 })
 
-test('song 图鉴的谱面按钮按 AT/IN、HD/EZ 两行排列，缺失难度自动跳过', () => {
+test('song 图鉴的谱面按钮按 AT/IN、HD/EZ 两行排列，缺失难度自动跳过', t => {
+    t.mock.method(Config, 'getUserCfg', () => 'p')
     /**
      * @param {string} id
      * @param {string[]} ranks

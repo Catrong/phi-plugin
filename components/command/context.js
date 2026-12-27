@@ -1,7 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 /** @import {botEvent} from '../baseClass.js' */
-/** @typedef {{ owner: object, event: botEvent, replied: boolean, pending: boolean, deliveryFailed: boolean }} CommandContext */
+/** @import { MessageParts, SendMessageOptions, SendResult } from '../../model/message/types.js' */
+/** @typedef {(message: MessageParts, options?: SendMessageOptions) => Promise<SendResult>} Reply */
+/** @typedef {{ owner: object, event: botEvent, replied: boolean, pending: boolean, deliveryFailed: boolean, reply: Reply }} CommandContext */
 /** @type {AsyncLocalStorage<CommandContext>} */
 export const commands = new AsyncLocalStorage()
 

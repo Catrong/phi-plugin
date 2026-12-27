@@ -14,7 +14,7 @@ import { getApiAccessState } from '../model/user/apiPermission.js'
 import fCompute from '../model/game/fCompute.js'
 import platform from '../components/platform/index.js'
 import getNotes from '../model/user/getNotes.js'
-import { sendMessage } from '../model/render/message.js'
+import { sendMessage, sendPrompt } from '../model/render/message.js'
 import { apiSettingMessages } from '../model/render/messages.js'
 
 
@@ -283,8 +283,8 @@ export class phihelp extends phiPluginBase {
             return false;
         }
 
+        await sendPrompt(e, apiSettingMessages.clearApiData.confirm, { at: true })
         this.setContext('confirmClearApiData', false, 30, apiSettingMessages.clearApiData.timeout.text)
-        await sendMessage(e, apiSettingMessages.clearApiData.confirm, { at: true })
 
         return true
     }
