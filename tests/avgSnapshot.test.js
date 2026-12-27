@@ -1,7 +1,7 @@
 import { applyPhiAverages } from '../model/save/Save.js'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
-import { gzipSync } from 'node:zlib'
+import { brotliCompressSync, gzipSync } from 'node:zlib'
 import test from 'node:test'
 import { lookupAvgRange, readSnapshotBundle } from '../model/api/avgSnapshot.js'
 
@@ -77,4 +77,26 @@ test('拒绝截断、负人数、错误定数和缺少位置的分布', async ()
     for (const slots of [[{14:-1},{},{}], [{bad:2},{},{}], [{},{}]]) {
         await assert.rejects(readSnapshotBundle(bundle(0, {3000:slots})))
     }
+})
+
+test('二进制均值包重启可读，拒绝被修改的压缩包', async () => {
+    const header = Buffer.from(JSON.stringify([[['song.0', 'IN']], [['3000,3020', 1]]]))
+    const raw = Buffer.alloc(8 + header.length + 14)
+    raw.write('AVG2')
+    raw.writeUInt32LE(header.length, 4)
+    header.copy(raw, 8)
+    raw.writeUInt32LE(2, raw.length - 12)
+    raw.writeDoubleLE(97.123456789, raw.length - 8)
+    const binary = brotliCompressSync(raw)
+    const legacy = bundle(0)
+    const offset = legacy.indexOf(10) + 1
+    const manifest = JSON.parse(legacy.subarray(0, offset).toString())
+    const b30 = legacy.subarray(offset + manifest.files.all.bytes)
+    manifest.encoding = 'avg2-br'
+    manifest.files.all = { bytes: binary.length, sha256: createHash('sha256').update(binary).digest('hex') }
+    const bytes = Buffer.concat([Buffer.from(JSON.stringify(manifest) + '\n'), binary, b30])
+    const result = await readSnapshotBundle(bytes)
+    assert.deepEqual(result?.data.all['3000,3020']['song.0'].IN, [97.123456789, 2])
+    bytes[bytes.length - b30.length - 1] ^= 1
+    await assert.rejects(readSnapshotBundle(bytes), /校验失败/)
 })

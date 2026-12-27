@@ -2,7 +2,8 @@ import { z } from 'zod'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { gunzip } from 'node:zlib'
+import { decodeAvgBinary } from './avgBinary.js'
+import { brotliDecompress, gunzip } from 'node:zlib'
 import { promisify } from 'node:util'
 import axios from 'axios'
 import { dataPath } from '../filesystem/path.js'
@@ -11,6 +12,7 @@ import botApiAuth from './botApiAuth.js'
 import logger from '../../components/Logger.js'
 
 const unzip = promisify(gunzip)
+const unbrotli = promisify(brotliDecompress)
 const maxAge = 48 * 3600_000
 const cacheFile = path.join(dataPath, 'avg-snapshot.bin')
 /** @typedef {Record<string, Record<string, Record<string,[number,number]>>>} Groups */
@@ -18,7 +20,7 @@ const counts = z.record(z.string().refine(key => String(Number(key)) === key && 
 const phiSchema = z.record(z.string().refine(key => /^(0|[1-9]\d*)$/.test(key) && Number(key) <= 4000), z.tuple([counts, counts, counts]))
 /** @typedef {z.infer<typeof phiSchema>} PhiBins */
 /** @typedef {{bytes:number,sha256:string}} FileInfo */
-/** @typedef {{format:1, version:string, generatedAt:string, files:Record<'all'|'b30',FileInfo> & {phi?:FileInfo}}} Manifest */
+/** @typedef {{format:1, version:string, generatedAt:string, files:Record<'all'|'b30',FileInfo> & {phi?:FileInfo,binary?:FileInfo}, encoding?:'avg2-br'}} Manifest */
 /** @type {{manifest:Manifest, data:Record<'all'|'b30',Groups> & {phi?:PhiBins}} | undefined} */
 let current
 let running = false
@@ -31,16 +33,22 @@ let restored
 function validate(manifest) {
     if (manifest?.format !== 1 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(manifest.version)
         || !Number.isFinite(Date.parse(manifest.generatedAt)) || Date.parse(manifest.generatedAt) > Date.now() + 60_000) throw Error('快照清单无效')
-    for (const kind of /** @type {const} */ (['all', 'b30', 'phi'])) {
-        if (kind === 'phi' && manifest.files?.phi === undefined) continue
+    if (manifest.encoding !== undefined && manifest.encoding !== 'avg2-br') throw Error('均值快照编码无效')
+    for (const kind of /** @type {const} */ (['all', 'b30', 'phi', 'binary'])) {
+        if ((kind === 'phi' || kind === 'binary') && manifest.files?.[kind] === undefined) continue
         const file = manifest.files?.[kind]
         if (!file || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 || file.bytes > 64 * 1024 ** 2 || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error('快照文件描述无效')
     }
 }
 
+/** @param {Buffer} bytes @param {FileInfo} file */
+function verify(bytes, file) {
+    if (bytes.length !== file.bytes || createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw Error('快照文件校验失败')
+}
+
 /** @param {Buffer} bytes @param {FileInfo} file @returns {Promise<unknown>} */
 async function unpack(bytes, file) {
-    if (bytes.length !== file.bytes || createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw Error('快照文件校验失败')
+    verify(bytes, file)
     return JSON.parse((await unzip(bytes, { maxOutputLength: 256 * 1024 ** 2 })).toString('utf8'))
 }
 
@@ -76,7 +84,11 @@ export async function readSnapshotBundle(bytes) {
     validate(manifest)
     if (Date.now() - Date.parse(manifest.generatedAt) >= maxAge) return
     const middle = split + 1 + manifest.files.all.bytes
-    const all = await decode(bytes.subarray(split + 1, middle), manifest.files.all)
+    const payload = bytes.subarray(split + 1, middle)
+    if (manifest.encoding === 'avg2-br') verify(payload, manifest.files.all)
+    const all = manifest.encoding === 'avg2-br'
+        ? decodeAvgBinary(await unbrotli(payload, { maxOutputLength: 64 * 1024 ** 2 }))
+        : await decode(payload, manifest.files.all)
     const end = middle + manifest.files.b30.bytes
     const b30 = await decode(bytes.subarray(middle, end), manifest.files.b30)
     const file = manifest.files.phi
@@ -108,7 +120,7 @@ export async function refreshAvgSnapshot(manifest) {
         if (current?.manifest.version === manifest.version || Date.now() - Date.parse(manifest.generatedAt) >= maxAge) return
         const delay = createHash('sha256').update(botApiAuth.getClientId()).digest().readUInt32BE() % 60_000
         await new Promise(resolve => setTimeout(resolve, delay).unref())
-        /** @param {'all'|'b30'|'phi'} kind */
+        /** @param {'all'|'b30'|'phi'|'binary'} kind */
         async function download(kind) {
             const route = '/bot/avg-snapshots/' + manifest.version + '/' + kind
             const file = manifest.files[kind]
@@ -116,7 +128,9 @@ export async function refreshAvgSnapshot(manifest) {
             const response = await axios.get(APIBASEURL + route, { headers: botApiAuth.sign('GET', route, ''), responseType:'arraybuffer', maxRedirects:0, maxContentLength:file.bytes, signal:AbortSignal.timeout(120_000) })
             return Buffer.from(response.data)
         }
-        const parts = [Buffer.from(JSON.stringify(manifest)+'\n'), await download('all'), await download('b30')]
+        const binary = manifest.files.binary
+        const header = binary ? { ...manifest, encoding: 'avg2-br', files: { ...manifest.files, all: binary } } : manifest
+        const parts = [Buffer.from(JSON.stringify(header)+'\n'), await download(binary ? 'binary' : 'all'), await download('b30')]
         if (manifest.files.phi) parts.push(await download('phi'))
         const bundle = Buffer.concat(parts)
         const next = await readSnapshotBundle(bundle)
