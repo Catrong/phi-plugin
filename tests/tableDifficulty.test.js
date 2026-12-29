@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { getTableDifficulty } from '../model/game/tableDifficulty.js'
 
 test('0 级谱面并入 1 级定数表，最上方显示 1-', () => {
-    const zero = getTableDifficulty(0)
-    const one = getTableDifficulty(1)
+    const zero = getTableDifficulty(0, 18)
+    const one = getTableDifficulty(1, 18)
 
     assert.equal(zero.difficulty, 1)
     assert.equal(zero.label, '1-')
@@ -16,8 +16,8 @@ test('0 级谱面并入 1 级定数表，最上方显示 1-', () => {
 })
 
 test('18 级谱面并入 17 级定数表，最上方显示 17+', () => {
-    const eighteen = getTableDifficulty(18)
-    const seventeen = getTableDifficulty(17)
+    const eighteen = getTableDifficulty(18, 18)
+    const seventeen = getTableDifficulty(17, 18)
 
     assert.equal(eighteen.difficulty, 17)
     assert.equal(eighteen.label, '17+')
@@ -26,11 +26,12 @@ test('18 级谱面并入 17 级定数表，最上方显示 17+', () => {
     assert.ok(eighteen.buckets.includes('17.9'))
     assert.equal(eighteen.buckets.at(-1), '18.0')
     assert.equal(eighteen.buckets.length, 11)
+    assert.equal(getTableDifficulty(17, 18.4).buckets.at(-1), '18.4')
 })
 
 test('中间定数仍按 10 个 0.1 档位展示，标题保持原定数', () => {
     for (const dif of [2, 9, 15, 16]) {
-        const result = getTableDifficulty(dif)
+        const result = getTableDifficulty(dif, 18)
         assert.equal(result.difficulty, dif)
         assert.equal(result.label, String(dif))
         assert.equal(result.buckets.length, 10)
@@ -40,5 +41,5 @@ test('中间定数仍按 10 个 0.1 档位展示，标题保持原定数', () =>
 })
 
 test('超出 0.1 档位精度的定数不会产生浮点档位', () => {
-    assert.ok(getTableDifficulty(3).buckets.every(bucket => /^\d+\.\d$/.test(bucket)))
+    assert.ok(getTableDifficulty(3, 18).buckets.every(bucket => /^\d+\.\d$/.test(bucket)))
 })

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { MAX_DIFFICULTY } from '../model/game/constNum.js'
 import {
     CHALLENGE_SONG_COUNT,
     MAX_CHALLENGE_COLOR,
@@ -10,7 +9,6 @@ import {
     checkSaveRecord,
     checkSaveSummary,
     computeSongLimits,
-    fallbackSongLimits,
 } from '../model/game/songLimits.js'
 
 /**
@@ -31,14 +29,15 @@ test('课题上限允许同一档位重复，但不能超过该档张数', () =>
         chart('d', 'IN', 16),
         chart('e', 'IN', 16.5),
         chart('f', 'AT', 18),
+        chart('old', 'LEGACY', 20),
     ])
     // 16 档有 2 张，所以 18 + 16 + 16 可行；16 + 16 + 16 不可行
+    assert.equal(limits.maxDifficulty, 18)
     assert.equal(limits.maxChallenge, 50)
     assert.deepEqual(limits.bestCombo, [16, 16, 18])
     assert.equal(limits.minChallenge, 2) // 0 + 1 + 1
     assert.equal(limits.maxChallengeUniqueSongs, 50)
     assert.equal(limits.chartCount, 6)
-    assert.equal(limits.fallback, false)
 })
 
 test('rks 上限 = (定数最高的 27 张 + 其中前 3 张) / 30', () => {
@@ -71,12 +70,14 @@ test('三张谱来自同一首歌的组合不计入 unique 上限', () => {
     assert.equal(limits.maxChallengeUniqueSongs, 0)
 })
 
-test('定数表为空时退回保守上限', () => {
-    const empty = computeSongLimits([])
-    assert.deepEqual(empty, fallbackSongLimits())
-    assert.equal(empty.fallback, true)
-    assert.equal(empty.maxRks, MAX_DIFFICULTY)
-    assert.equal(empty.maxChallenge, MAX_DIFFICULTY * CHALLENGE_SONG_COUNT)
+test('空曲库不能生成理论上限', () => {
+    assert.throws(() => computeSongLimits([]), /没有有效谱面/)
+})
+
+test('版本未知时仅校验基础格式', () => {
+    assert.ok(checkSaveSummary({ rankingScore: 21, challengeModeRank: 560 }, null).ok)
+    assert.ok(!checkSaveSummary({ rankingScore: -1, challengeModeRank: 0 }, null).ok)
+    assert.ok(!checkSaveSummary({ rankingScore: 1, challengeModeRank: 500 }, null).ok)
 })
 
 test('存档概要校验：正常值通过', () => {
@@ -152,10 +153,10 @@ test('真实定数表算出的上限自洽且可达成', () => {
         }
     }
     const limits = computeSongLimits(charts)
-    assert.equal(limits.fallback, false)
+    assert.equal(limits.maxDifficulty, Math.max(...charts.map(item => item.difficulty)))
     assert.ok(charts.length > 300)
-    assert.ok(limits.maxRks > 16 && limits.maxRks <= MAX_DIFFICULTY)
-    assert.ok(limits.maxChallenge >= 40 && limits.maxChallenge <= MAX_DIFFICULTY * CHALLENGE_SONG_COUNT)
+    assert.ok(limits.maxRks > 16 && limits.maxRks <= limits.maxDifficulty)
+    assert.ok(limits.maxChallenge >= 40 && limits.maxChallenge <= limits.maxDifficulty * CHALLENGE_SONG_COUNT)
     assert.ok(limits.maxChallengeUniqueSongs <= limits.maxChallenge)
     assert.ok(limits.minChallenge >= 0)
 

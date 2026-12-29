@@ -6,7 +6,7 @@ import fCompute from '../model/game/fCompute.js'
 import LevelRecordInfo from '../model/game/LevelRecordInfo.js'
 import phiPluginBase from '../components/baseClass.js'
 import logger from '../components/Logger.js'
-import { Level, MAX_DIFFICULTY } from '../model/game/constNum.js'
+import { Level } from '../model/game/constNum.js'
 import getNotes from '../model/user/getNotes.js'
 import { UserCredentials } from '../model/user/userCredentials.js'
 import analyzeSaveHistory from '../model/save/analyzeSaveHistory.js'
@@ -281,7 +281,7 @@ export class phiuser extends phiPluginBase {
         }
         msg = msg.replace(/((\s*)|AT|IN|HD|EZ)*/g, "")
 
-        let range = [0, getInfo.MAX_DIFFICULTY]
+        let range = [0, getInfo.maxDifficulty]
 
 
 
@@ -306,7 +306,7 @@ export class phiuser extends phiPluginBase {
 
 
 
-        range[1] = Math.min(range[1], getInfo.MAX_DIFFICULTY)
+        range[1] = Math.min(range[1], getInfo.maxDifficulty)
         range[0] = Math.max(range[0], 0)
 
         let { save } = await send.getsave_result(e, 1.0) || {}
@@ -446,8 +446,8 @@ export class phiuser extends phiPluginBase {
             range: {
                 bottom: range[0],
                 top: range[1],
-                left: range[0] / MAX_DIFFICULTY * 100,
-                length: (range[1] - range[0]) / MAX_DIFFICULTY * 100
+                left: range[0] / getInfo.maxDifficulty * 100,
+                length: (range[1] - range[0]) / getInfo.maxDifficulty * 100
             },
             illustration: illustration,
             highest: tothighest,
@@ -487,7 +487,7 @@ export class phiuser extends phiPluginBase {
     async list(e) {
 
 
-        const dif_range = [0, getInfo.MAX_DIFFICULTY];
+        const dif_range = [0, getInfo.maxDifficulty];
         const acc_range = [0, 100];
 
         /** @type {string} */

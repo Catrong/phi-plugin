@@ -4,6 +4,8 @@ import getInfo from "../model/game/getInfo.js";
 import send from "../model/render/send.js";
 import picmodle from '../model/render/picmodle.js'
 import phiPluginBase from '../components/baseClass.js';
+import { getTagCharts } from '../model/api/chartTagSnapshot.js'
+import { findTag, parseTagQuery, representativeCharts, tagTreeSchema } from '../model/game/chartTagQuery.js'
 import makeRequest from '../model/api/makeRequest.js';
 import logger from '../components/Logger.js';
 import { UserCredentials } from '../model/user/userCredentials.js';
@@ -360,7 +362,7 @@ export class phihelp extends phiPluginBase {
           fnc: 'chart'
         },
         {
-          reg: `^[#/]((${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(tag).*$`,
+          reg: `^[#/]((${Config.getUserCfg('config', 'cmdhead')}))(\\s*)(tag)(?<query>.*)$`,
           access: { feature: 'tag', denied: chartMessages.chart.banned },
           fnc: 'tag'
         },
@@ -400,6 +402,36 @@ export class phihelp extends phiPluginBase {
       return false
     }
 
+    const query = parseTagQuery(this.commandArgs('tag', e).query)
+    if (query === 'invalid') {
+      await sendMessage(e, chartMessages.tag.invalid(), { at: true })
+      return true
+    }
+    if (query !== 'song') {
+      const tree = await makeRequest.getChartsTagsTree({ event: e, errorPrefix: '获取标签目录失败', notifyUser: false })
+      if (!tree && (query.forced || !query.name)) {
+        await sendMessage(e, chartMessages.tag.unavailable, { at: true })
+        return true
+      }
+      if (tree) {
+        const catalog = tagTreeSchema.parse(tree)
+        if (!query.name) {
+          await sendMessage(e, chartMessages.tag.index(catalog), { at: true })
+          return true
+        }
+        const detail = findTag(catalog, query.name)
+        if (detail) {
+          const charts = await getTagCharts()
+          const result = charts && representativeCharts(charts, detail, query.page, getInfo.ori_info)
+          await sendMessage(e, chartMessages.tag.detail(detail, result), { at: true })
+          return true
+        }
+        if (query.forced) {
+          await sendMessage(e, chartMessages.tag.missing(), { at: true })
+          return true
+        }
+      }
+    }
     await this.getMicInfoFromMsg(e, /[#/](.*?)(tag)(\s*)/, ['rank'], {}, async (e, id, optObj) => {
       await getChartTags(e, id, optObj)
     })
@@ -444,6 +476,7 @@ export class phihelp extends phiPluginBase {
       return true;
     }
 
+    tagTreeSchema.parse(tagTree)
     const categorySelection = findCategorySelection(msg, tagTree)
     if (!categorySelection) {
       await this.getMicInfoFromMsg(e, /[#/](.*?)(settag)(\s*)/, ['rank'], { sessionToken, tagTree }, async (e, id, optObj) => {
@@ -693,5 +726,5 @@ async function setChartTags(e, id, options) {
     return
   }
 
-  getChartTags(e, id, { rank });
+  await getChartTags(e, id, { rank })
 }

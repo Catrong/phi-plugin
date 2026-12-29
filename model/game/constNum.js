@@ -22,9 +22,6 @@ export const LevelNum = {
 /**redis路径前缀 */
 export const redisPath = "phiPlugin"
 
-/**最大难度 */
-export const MAX_DIFFICULTY = 18.0
-
 /**
  * 课题模式颜色档位名称。
  * 下标即 challengeModeRank 的百位以上部分（ChallengeMode =

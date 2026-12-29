@@ -1,4 +1,4 @@
-import { allLevel, MAX_DIFFICULTY } from "../game/constNum.js"
+import { allLevel } from "../game/constNum.js"
 import Save from "./Save.js"
 import fCompute from "../game/fCompute.js";
 import dateValue from "./dateVaule.js";
@@ -352,7 +352,7 @@ export default class saveHistory {
         /**@type {formatedHistoryBaseObject<number>[]} */
         let rks_history_ = []
         let user_rks_data = this.rks.data
-        let rks_range = [MAX_DIFFICULTY, 0]
+        let rks_range = [user_rks_data[0]?.[1] ?? 0, 0]
         /** @type {[dateBegin: number, dateAfter: number]} */
         let rks_date = [0, 0];
         let rks_history = []

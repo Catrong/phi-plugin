@@ -1,6 +1,5 @@
 import Config from '../../components/Config.js'
 import logger from '../../components/Logger.js'
-import { MAX_DIFFICULTY } from './constNum.js'
 import platform from '../../components/platform/index.js'
 import { requiredAcc, rks as coreRks } from './phi-core/index.js'
 
@@ -311,9 +310,6 @@ export default class fCompute {
      * @param {number[]} range 范围数组
      */
     static match_range(msg, range) {
-        if (!range) {
-            range = [0, MAX_DIFFICULTY]
-        }
         if (msg.match(/[0-9]+(\.[0-9]+)?\s*[-～~]\s*[0-9]+(\.[0-9]+)?/g)) {
             /**0-16.9 */
             let matched = msg.match(/[0-9]+(\.[0-9]+)?\s*[-～~]\s*[0-9]+(\.[0-9]+)?/g)?.[0]
@@ -353,11 +349,11 @@ export default class fCompute {
     /**
      * 匹配消息中对成绩的筛选
      * @param {string} e_msg 
-     * @param {number} [max_range] 最大范围
+     * @param {number} max_range 最大范围
      * @returns 
      */
     static match_request(e_msg, max_range) {
-        let range = [0, max_range || MAX_DIFFICULTY]
+        let range = [0, max_range]
 
         let msg = e_msg.replace(/^[#/](.*?)(lvsco(re)?)(\s*)/, "")
 

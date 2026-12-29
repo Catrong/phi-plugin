@@ -5,7 +5,7 @@ import path from 'path'
 import Config from '../../components/Config.js'
 import SongsInfo from './SongsInfo.js'
 import fs from 'fs'
-import { allLevel, Level, MAX_DIFFICULTY } from './constNum.js'
+import { allLevel, Level } from './constNum.js'
 import { computeSongLimits } from './songLimits.js'
 import fCompute from './fCompute.js'
 import logger from '../../components/Logger.js'
@@ -87,7 +87,7 @@ class getInfo {
      * 最大难度
      * @type {number}
      */
-    MAX_DIFFICULTY = 0
+    get maxDifficulty() { return this.getSongLimits().maxDifficulty }
 
     /**
      * @type {string[]}
@@ -489,7 +489,7 @@ class getInfo {
 
     /**
      * 当前定数表推算出的理论上限（最大 rks、最大课题总值）。
-     * 懒计算并缓存，定数表重载后失效；定数表为空时返回保守上限。
+     * 懒计算并缓存，定数表重载后失效。
      * @returns {import('./songLimits.js').songLimitsObject}
      */
     getSongLimits() {
@@ -549,8 +549,6 @@ class getInfo {
             }
         }
 
-        /**最高定数 */
-        this.MAX_DIFFICULTY = 0
 
         this.songlist = []
         this.idList = []
@@ -662,6 +660,9 @@ class getInfo {
                         distribution: notesInfo[idWithout0][level].d
                     }
 
+                    const difficulty = this.ori_info[id].chart[level].difficulty
+                    if (!Number.isFinite(difficulty) || difficulty <= 0) throw new Error(`谱面定数无效：${id} ${level}`)
+
                     /**比较新曲部分 */
                     if (OldDifList[idWithout0]) {
                         if (!OldDifList[idWithout0][level] || OldDifList[idWithout0][level] != this.ori_info[id].chart[level].difficulty || JSON.stringify(oldNotes[idWithout0][level].t) != JSON.stringify(notesInfo[idWithout0][level].t)) {
@@ -715,10 +716,6 @@ class getInfo {
                             this.updatedChart[id][level] = tem
                         }
                     }
-
-
-                    /**最高定数 */
-                    this.MAX_DIFFICULTY = Math.max(this.MAX_DIFFICULTY, this.ori_info[id].chart[level].difficulty)
                 }
             }
             if (Jsoninfo[idWithout0]?.chart) {
@@ -746,25 +743,13 @@ class getInfo {
             }
         }
 
-
-        if (this.MAX_DIFFICULTY != MAX_DIFFICULTY) {
-            console.error('[phi-plugin] MAX_DIFFICULTY 常量未更新，请回报作者！', MAX_DIFFICULTY, this.MAX_DIFFICULTY)
-        }
-
         for (let songId of this.idList) {
             for (let level of this.allLevel) {
                 let info = this.ori_info[songId]
                 if (!info?.chart?.[level]?.difficulty) continue;
                 const difStr = info.chart[level].difficulty.toFixed(1);
-                if (this.info_by_difficulty[difStr]) {
-                    this.info_by_difficulty[difStr].push({
-                        ...info.chart[level],
-                    })
-                } else {
-                    this.info_by_difficulty[difStr] = [{
-                        ...info.chart[level],
-                    }]
-                }
+                this.info_by_difficulty[difStr] ??= []
+                this.info_by_difficulty[difStr].push({ ...info.chart[level], id: songId, rank: level })
             }
         }
     }

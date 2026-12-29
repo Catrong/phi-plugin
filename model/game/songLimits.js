@@ -1,4 +1,5 @@
-import { ChallengeModeName, Level, MAX_DIFFICULTY } from './constNum.js'
+import { BEST_SLOTS, PHI_SLOTS } from './phi-core/index.js'
+import { ChallengeModeName, Level } from './constNum.js'
 
 /**
  * 定数表推算出的理论上限，以及反作弊用的数值合法性校验。
@@ -17,8 +18,8 @@ export const MAX_CHALLENGE_COLOR = ChallengeModeName.length - 1
  * rks 口径：rks 最高的 27 条 + 其中满分的前 3 条，再除以 30。
  * 与 Save.getB19 的 sum_rks / 30 保持一致。
  */
-export const RKS_BEST_COUNT = 27
-export const RKS_PHI_COUNT = 3
+export const RKS_BEST_COUNT = BEST_SLOTS
+export const RKS_PHI_COUNT = PHI_SLOTS
 export const RKS_DIVISOR = RKS_BEST_COUNT + RKS_PHI_COUNT
 
 /** 存档中的 rks 是 float32，比较时留出浮点误差 */
@@ -32,25 +33,8 @@ export const RKS_TOLERANCE = 1e-4
  * @property {number} maxChallengeUniqueSongs 同上，但要求三张谱来自不同曲目
  * @property {number} minChallenge 课题模式三张谱 floor(定数) 之和的下限
  * @property {number[] | null} bestCombo 取到 maxChallenge 的一组定数组合
- * @property {boolean} fallback 定数表不可用（未加载/为空）时为 true，此时是保守上限
+ * @property {number} maxDifficulty 最高定数
  */
-
-/**
- * 定数表不可用时的保守上限：
- * 宁可放过异常存档，也不能误封正常玩家，所以退回静态常量。
- * @returns {songLimitsObject}
- */
-export function fallbackSongLimits() {
-    return {
-        chartCount: 0,
-        maxRks: MAX_DIFFICULTY,
-        maxChallenge: MAX_DIFFICULTY * CHALLENGE_SONG_COUNT,
-        maxChallengeUniqueSongs: MAX_DIFFICULTY * CHALLENGE_SONG_COUNT,
-        minChallenge: 1,
-        bestCombo: null,
-        fallback: true,
-    }
-}
 
 /** 只有 EZ/HD/IN/AT 参与 rks 与课题；LEGACY 不算 */
 const RANK_LEVELS = /** @type {string[]} */(Level)
@@ -118,7 +102,7 @@ export function computeSongLimits(charts) {
         chartCountByFloor.set(floor, (chartCountByFloor.get(floor) || 0) + 1)
     }
 
-    if (!difficulties.length) return fallbackSongLimits()
+    if (!difficulties.length) throw new Error('曲库没有有效谱面，无法计算上限')
 
     // rks 上限：满分时 rks 等于定数，取定数最高的 27 条 + 前 3 条
     difficulties.sort((a, b) => b - a)
@@ -170,7 +154,7 @@ export function computeSongLimits(charts) {
         maxChallengeUniqueSongs,
         minChallenge,
         bestCombo,
-        fallback: false,
+        maxDifficulty: difficulties[0],
     }
 }
 
@@ -215,14 +199,14 @@ export function checkSaveRecord(record) {
  * 校验存档概要里的 rks 与课题分是否可能：超出定数表理论上限即判定为异常。
  * 只做“不可能值”判断，不比对具体成绩，避免误伤。
  * @param {{ rankingScore?: number, challengeModeRank?: number } | undefined | null} summary
- * @param {songLimitsObject} limits
+ * @param {songLimitsObject | null} limits
  * @returns {saveCheckResult}
  */
 export function checkSaveSummary(summary, limits) {
     const rks = Number(summary?.rankingScore)
     if (!Number.isFinite(rks)) return failCheck('rankingScore', 'rks 不是有效数字')
     if (rks < 0) return failCheck('rankingScore', `rks 为负数（${rks}）`)
-    if (rks > limits.maxRks + RKS_TOLERANCE) {
+    if (limits && rks > limits.maxRks + RKS_TOLERANCE) {
         return failCheck('rankingScore', `rks ${rks} 超过上限 ${limits.maxRks.toFixed(4)}`)
     }
 
@@ -238,6 +222,7 @@ export function checkSaveSummary(summary, limits) {
     if (color < 1 || color > MAX_CHALLENGE_COLOR) {
         return failCheck('challengeModeRank', `课题颜色档位 ${color} 超出 1-${MAX_CHALLENGE_COLOR}`)
     }
+    if (!limits) return total < 1 ? failCheck('challengeModeRank', '课题总值必须为正数') : { ok: true, field: '', reason: '' }
     if (total < 1 || total > limits.maxChallenge) {
         return failCheck('challengeModeRank', `课题总值 ${total} 超出 1-${limits.maxChallenge}`)
     }

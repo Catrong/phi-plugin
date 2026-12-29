@@ -662,7 +662,7 @@ export class phib19 extends phiPluginBase {
      */
     async suggest(e) {
 
-        let { range, isask, scoreAsk } = fCompute.match_request(e.msg)
+        let { range, isask, scoreAsk } = fCompute.match_request(e.msg, getInfo.maxDifficulty)
         const { save } = await send.getsave_result(e) || {}
         if (!save) return true
 
@@ -977,15 +977,15 @@ export class phib19 extends phiPluginBase {
         const { difficulty, version: matchVersion } = this.commandArgs('achievement', e)
         const dif = Number(difficulty)
 
-        if (dif > getInfo.MAX_DIFFICULTY) {
-            await sendMessage(e, b19Messages.achievement.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
+        if (dif > getInfo.maxDifficulty) {
+            await sendMessage(e, b19Messages.achievement.difficultyTooHigh(getInfo.maxDifficulty), { at: true })
             return false
         }
 
         // 定数下限为 0（4.0.1 起存在 0.5 定数的谱面，向下取整为 0 级）
         // 与 #table 保持一致：0 级与 18 级谱面分别就近并入 1 级与 17 级，
         // #ahv 0 等同于 #ahv 1，#ahv 18 等同于 #ahv 17
-        const tableDif = getTableDifficulty(dif)
+        const tableDif = getTableDifficulty(dif, getInfo.maxDifficulty)
 
         let matchVerCode = 0;
         if (matchVersion) {

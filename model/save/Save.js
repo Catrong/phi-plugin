@@ -4,7 +4,7 @@ import Version from '../../components/Version.js'
 import PhigrosUser from '../../lib/PhigrosUser.js'
 import { canUseApi } from '../user/apiPermission.js'
 import { Level, LevelNum } from '../game/constNum.js'
-import { checkSaveRecord, checkSaveSummary, fallbackSongLimits } from '../game/songLimits.js'
+import { checkSaveRecord, checkSaveSummary } from '../game/songLimits.js'
 import fCompute from '../game/fCompute.js'
 import getInfo from '../game/getInfo.js'
 import getRksRank from '../game/getRksRank.js'
@@ -842,25 +842,15 @@ function suggestLevel(acc) {
     return 5
 }
 
-/**
- * 反作弊使用的理论上限。
- *
- * rks 与课题分都可能因游戏版本变化而超过插件当前定数表算出的上限
- * （定数被削、或插件还没跟上新版本），所以只有在存档版本与插件
- * 当前版本号完全一致时才使用定数表上限，否则退回保守上限，避免误封。
- * @param {Save} save
- * @returns {import('../game/songLimits.js').songLimitsObject}
- */
+/** @param {Save} save */
 function antiCheatLimits(save) {
-    const limits = getInfo.getSongLimits()
-    if (limits.fallback) return limits
-
-    const saveVer = Number(save.saveInfo?.summary?.gameVersion)
+    const saveVer = save.saveInfo?.summary?.gameVersion
     const knownVer = Number(Version.phigrosVerNum)
-    if (!Number.isFinite(saveVer) || !Number.isFinite(knownVer) || !knownVer || saveVer != knownVer) {
-        return fallbackSongLimits()
+    if (!Number.isSafeInteger(knownVer) || knownVer <= 0 || saveVer !== knownVer) {
+        logger.warn(`[phi-plugin] 存档版本 ${saveVer} 与曲库版本 ${knownVer} 不匹配或未知，仅执行基础校验`)
+        return null
     }
-    return limits
+    return getInfo.getSongLimits()
 }
 
 /**

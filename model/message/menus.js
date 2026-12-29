@@ -1,4 +1,4 @@
-import { commandAction } from './action.js'
+import { commandAction, escapeMarkdownText } from './action.js'
 import { USER_SETTING_META, USER_SETTING_OPTIONS } from '../game/constNum.js'
 /** @import { gameScoreRankingPage } from '../game/gameScore/index.js' */
 /** @import { grksMatchMenuOptions } from './grks.js' */
@@ -35,10 +35,46 @@ const userSettingSections = (current = {}) => USER_SETTING_SECTIONS.map(({ key, 
     }
 })
 
-/**
- * 通用快捷操作菜单。指令头在生成时统一读取配置，文案与按钮标签集中在这里。
- */
+/** @param {buttonCommandObject[]} items */
+function tagRows(items) {
+    const rows = []
+    for (let i = 0; i < items.length; i += 3) rows.push(items.slice(i, i + 3))
+    return rows
+}
+
+/** @param {string} label */
+function tagLabel(label) {
+    return escapeMarkdownText(label).replaceAll('[', '［').replaceAll(']', '］')
+}
+
+/** @param {string} name */
+const lookupTag = name => commandAction('chart.tag', tagLabel(name), '+' + name)
+
 export const menus = {
+    /** @param {string[]} names */
+    tagIndex: names => tagRows(names.map(lookupTag)),
+
+    /** @param {string[]} names */
+    tagChoices: names => tagRows([
+        ...names.map((label, index) => ({ command: String(index + 1), label: tagLabel(label) })),
+        { command: '取消', label: '取消' },
+    ]),
+
+    /** @param {import('../game/chartTagQuery.js').TagDetail} detail @param {ReturnType<typeof import('../game/chartTagQuery.js').representativeCharts>} [result] */
+    tagDetail(detail, result) {
+        const navigation = [commandAction('chart.tag', '标签目录')]
+        const query = '+' + detail.name + ' -p '
+        if (result && result.page > 1) navigation.push(commandAction('chart.tag', '上一页', query + Math.min(result.page - 1, result.pages)))
+        if (result && result.page < result.pages) navigation.push(commandAction('chart.tag', '下一页', query + (result.page + 1)))
+        const charts = (result?.items ?? []).map((item, index) =>
+            commandAction('chart.tag', (index + 1) + ' ' + tagLabel(item.song), item.id + ' ' + item.rank))
+        return [
+            { title: '浏览', buttons: [navigation] },
+            { title: '查看谱面标签', buttons: tagRows(charts) },
+            { title: detail.parents.length ? '所属分类' : '细分标签', buttons: menus.tagIndex([...detail.parents, ...detail.children]) },
+        ]
+    },
+
     /** @param {string} themeId */
     marketDetail: themeId => [[
         commandAction('market.market', '使用主题', themeId),

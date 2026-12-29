@@ -440,7 +440,7 @@ export class phisong extends phiPluginBase {
         let songReq = arg.match(songReg)?.[0].replace(/[\(\)（）]/g, "") ?? ""
         arg = arg.replace(arg.match(songReg)?.[0] ?? "", "")
 
-        let songAsk = fCompute.match_request(songReq)
+        let songAsk = fCompute.match_request(songReq, getInfo.maxDifficulty)
 
         // console.info(songAsk, songReq)
 
@@ -624,15 +624,15 @@ export class phisong extends phiPluginBase {
             return false
         }
 
-        if (dif > getInfo.MAX_DIFFICULTY) {
-            await sendMessage(e, phisongMessages.table.difficultyTooHigh(getInfo.MAX_DIFFICULTY), { at: true })
+        if (dif > getInfo.maxDifficulty) {
+            await sendMessage(e, phisongMessages.table.difficultyTooHigh(getInfo.maxDifficulty), { at: true })
             return false
         }
 
         // 定数下限为 0（4.0.1 起存在 0.5 定数的谱面，向下取整为 0 级）
         // 0 级与 18 级的谱面各只有一首，分别就近并入 1 级与 17 级的定数表：
         // #table 0 等同于 #table 1，#table 18 等同于 #table 17
-        const tableDif = getTableDifficulty(dif)
+        const tableDif = getTableDifficulty(dif, getInfo.maxDifficulty)
         let matchVersion = e.msg.match(/-v\s*(\S+)/i)?.[1];
         let matchVerCode = 0;
         if (matchVersion) {
@@ -1171,7 +1171,6 @@ function randbt(top, bottom = 0) {
 function randClg(clgNum, chartList) {
     let difList = null;
     let rand1 = [], rand2 = []
-    // console.info(getInfo.MAX_DIFFICULTY)
     /**
      * 候选难度的下界。
      * 4.0.1 起存在 0.5 定数的谱面（向下取整为难度 0），
@@ -1180,7 +1179,7 @@ function randClg(clgNum, chartList) {
     const difKeys = fCompute.objectKeys(chartList).map(Number).filter((n) => Number.isFinite(n))
     const minDif = difKeys.length ? Math.min(...difKeys) : 1
     // 上界：另两张都取最低难度时，最大的一张最多是 clgNum - 2 * minDif
-    for (let i = minDif; i <= Math.min(getInfo.MAX_DIFFICULTY, clgNum - 2 * minDif); i++) {
+    for (let i = minDif; i <= Math.min(getInfo.maxDifficulty, clgNum - 2 * minDif); i++) {
         // console.info(i, chartList[i])
         if (chartList[i]) {
             rand1.push(i)
