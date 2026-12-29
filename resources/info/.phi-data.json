@@ -1,7 +1,7 @@
 {
   "source": "phi-data",
   "target": "phi-plugin",
-  "version": "52794666baa1373b883f76c18a8fb1910de4ae0755c7864e575f1e27bed7b2d0",
+  "version": "b461a41454b7a8f21ced02629f3ae00c5d0930358de941f085a999bb3cfba2df",
   "files": {
     "DLC/arc.json": "60a23c00a8806662b4e4beb4d6db0c168e11d971a958f6a3780a9a28b1d3906e",
     "DLC/chunithm.json": "3b831c698965ee8141dd213ed5e7e1fce940c944ab44e3b800633b7fabc20aac",
@@ -17,6 +17,7 @@
     "chaplist.yaml": "60eac51dc93055307b5fb0e77b025b2cbff274520372df28a22d09445574126f",
     "chapters.json": "b32fc39a6aaa1d6010001f28a30caa6fef8d213370c98d9d0f9dd1f2a605edd3",
     "charters.json": "556514d6f250a09c611ad21e133225a2129545d819f3cb25a88f2ae70b07fe1b",
+    "collections.json": "aad436129fb67928b057a51081a8542e59701773e77cb804188d63f51b08c01f",
     "info.csv": "1377f5dbe9a2acc2ec02cc59ac473ea5dd1486e9b6e97b84e79dbc3dc60d30ed",
     "infolist.json": "b0a133814b8bbe5af632590b841db878d70c40fef4a966f70edd4a3eab997cc1",
     "nicklist.yaml": "48bd4ddbb2291b24a6df0b389280ba08deeae3673a042b55caca86714a6c65b1",
