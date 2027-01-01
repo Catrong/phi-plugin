@@ -1,3 +1,4 @@
+import { TapTapSaveError } from '../../lib/saveArchive.js'
 import { commands } from './context.js'
 import getBanGroup from '../../model/user/getBanGroup.js'
 import { banGroupMessages, commonMessages } from '../../model/render/messages.js'
@@ -61,7 +62,7 @@ export async function executeCommand(owner, event, rule, invoke) {
         } catch (error) {
             logCommandError(rule.fnc, error)
             if (state.deliveryFailed) throw error
-            await sendMessage(event, commonMessages.failed, { at: true })
+            await sendMessage(event, error instanceof TapTapSaveError ? { text: error.message } : commonMessages.failed, { at: true })
             return 'handled'
         }
     })

@@ -1,3 +1,4 @@
+import { TapTapSaveError } from '../lib/saveArchive.js'
 import { ownSave } from '../model/user/commandSave.js'
 import { logCommandError } from '../components/command/executeCommand.js'
 import Config from '../components/Config.js'
@@ -208,7 +209,7 @@ export class phisstk extends phiPluginBase {
             await build(e, updateData, updateData.history, 'bind', { simpleReply })
         } catch (error) {
             logCommandError('session', error)
-            await sendMessage(e, sessionMessages.bind.updateFailed, { at: true })
+            await sendMessage(e, error instanceof TapTapSaveError ? { text: error.message } : sessionMessages.bind.updateFailed, { at: true })
         }
 
         return true
